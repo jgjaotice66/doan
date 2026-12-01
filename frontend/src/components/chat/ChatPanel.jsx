@@ -1,7 +1,21 @@
-import { ArrowClockwise, ArrowCounterClockwise, ArrowRight, ImageBroken, PaperPlaneRight, Phone, Robot, X } from '@phosphor-icons/react'
+import {
+  ArrowClockwise,
+  ArrowCounterClockwise,
+  ArrowRight,
+  CircleNotch,
+  ImageBroken,
+  PaperPlaneRight,
+  Phone,
+  Robot,
+  ShoppingCartSimple,
+  Sparkle,
+  X,
+} from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, matchPath, useLocation } from 'react-router'
+import { useAddToCartAction } from '../../features/cart/useAddToCartAction'
 import { useChat } from '../../features/chat/useChat'
+import { useAuthStore } from '../../stores/authStore'
 import { cn } from '../../utils/cn'
 import { formatDate, formatVND } from '../../utils/format'
 import OrderStatusBadge from '../OrderStatusBadge'
@@ -9,6 +23,8 @@ import Price from '../Price'
 
 /** Trên điện thoại khung chat phủ kín màn hình → bấm link sang trang khác thì đóng lại để thấy trang. */
 const isFullScreen = () => window.matchMedia('(max-width: 47.99rem)').matches
+
+const PRODUCT_PAGE_SUGGESTIONS = ['Còn hàng không?', 'Giá bao nhiêu?', 'Hợp bé mấy tuổi?', 'Giới thiệu sản phẩm này', 'Có món nào tương tự không?']
 
 function BotAvatar() {
   return (
@@ -18,14 +34,14 @@ function BotAvatar() {
   )
 }
 
-function ProductRow({ product, onNavigate }) {
+/**
+ * Thẻ sản phẩm trong chat: bấm thẻ mở trang sản phẩm; nút giỏ bên phải thêm thẳng vào giỏ
+ * (2 phần tử anh em, không lồng nút trong link).
+ */
+function ProductRow({ product, onNavigate, onAddToCart, adding }) {
   return (
-    <li>
-      <Link
-        to={`/products/${product.slug}`}
-        onClick={onNavigate}
-        className="flex items-center gap-3 rounded-control border border-line bg-surface p-2 hover:border-primary motion-safe:transition-colors"
-      >
+    <li className="flex items-center gap-1.5 rounded-control border border-line bg-surface p-2 hover:border-primary motion-safe:transition-colors">
+      <Link to={`/products/${product.slug}`} onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-3 rounded-control">
         <span className="size-14 shrink-0 overflow-hidden rounded-control bg-raised">
           {product.thumbnail ? (
             <img src={product.thumbnail} alt="" width="56" height="56" loading="lazy" className="size-full object-cover" />
@@ -39,9 +55,56 @@ function ProductRow({ product, onNavigate }) {
             <Price price={product.price} salePrice={product.sale_price} size="sm" />
             {!product.in_stock && <span className="text-xs font-semibold text-danger">Hết hàng</span>}
           </span>
+          {product.reason && (
+            <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-primary">
+              <Sparkle aria-hidden weight="fill" className="size-3.5 shrink-0" />
+              <span className="sr-only">Lý do gợi ý: </span>
+              {product.reason}
+            </span>
+          )}
         </span>
       </Link>
+      <button
+        type="button"
+        onClick={() => onAddToCart(product)}
+        disabled={!product.in_stock || adding}
+        aria-label={product.in_stock ? `Thêm ${product.name} vào giỏ` : `${product.name} đã hết hàng`}
+        title={product.in_stock ? 'Thêm vào giỏ' : 'Hết hàng'}
+        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-control bg-primary/12 text-primary hover:bg-primary hover:text-on-primary disabled:cursor-not-allowed disabled:bg-raised disabled:text-subtle motion-safe:transition-colors"
+      >
+        {adding ? (
+          <CircleNotch aria-hidden weight="bold" className="size-5 motion-safe:animate-spin" />
+        ) : (
+          <ShoppingCartSimple aria-hidden weight="bold" className="size-5" />
+        )}
+      </button>
     </li>
+  )
+}
+
+/** Các bước của một đơn bình thường — hiện tiến trình như trang theo dõi đơn của các sàn. */
+const ORDER_STEPS = [
+  ['pending', 'Đặt'],
+  ['confirmed', 'Xác nhận'],
+  ['shipping', 'Giao'],
+  ['completed', 'Hoàn thành'],
+]
+
+function OrderProgress({ status }) {
+  const current = ORDER_STEPS.findIndex(([value]) => value === status)
+  if (current === -1) return null // đơn huỷ: chỉ hiện nhãn trạng thái
+
+  return (
+    <ol className="mt-2.5 grid grid-cols-4 gap-1" aria-label={`Tiến trình đơn: bước ${current + 1} trên ${ORDER_STEPS.length}`}>
+      {ORDER_STEPS.map(([value, label], index) => (
+        <li key={value} className="min-w-0">
+          <span aria-hidden className={cn('block h-1 rounded-full', index <= current ? 'bg-primary' : 'bg-line')} />
+          <span className={cn('mt-1 block truncate text-[0.6875rem]', index <= current ? 'font-semibold text-fg' : 'text-subtle')}>
+            {label}
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -51,18 +114,21 @@ function OrderRow({ order, onNavigate }) {
       <Link
         to={`/orders/${order.code}`}
         onClick={onNavigate}
-        className="flex items-center justify-between gap-3 rounded-control border border-line bg-surface p-3 hover:border-primary motion-safe:transition-colors"
+        className="block rounded-control border border-line bg-surface p-3 hover:border-primary motion-safe:transition-colors"
       >
-        <span className="min-w-0">
-          <span className="block font-semibold text-fg tabular">{order.code}</span>
-          <span className="text-xs text-muted tabular">
-            {formatDate(order.created_at)} · {order.item_count} SP
+        <span className="flex items-center justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block font-semibold text-fg tabular">{order.code}</span>
+            <span className="text-xs text-muted tabular">
+              {formatDate(order.created_at)} · {order.item_count} SP
+            </span>
+          </span>
+          <span className="flex flex-col items-end gap-1">
+            <OrderStatusBadge status={order.status} />
+            <span className="text-sm font-bold text-fg tabular">{formatVND(order.total)}</span>
           </span>
         </span>
-        <span className="flex flex-col items-end gap-1">
-          <OrderStatusBadge status={order.status} />
-          <span className="text-sm font-bold text-fg tabular">{formatVND(order.total)}</span>
-        </span>
+        <OrderProgress status={order.status.value} />
       </Link>
     </li>
   )
@@ -89,18 +155,35 @@ function ActionLink({ link, onNavigate }) {
   )
 }
 
-function BotMessage({ message, onNavigate }) {
+/** Giờ gửi nhỏ dưới tin nhắn (HH:mm). */
+function SentAt({ at, className }) {
+  if (!at) return null
+  const date = new Date(at)
+  return (
+    <time dateTime={date.toISOString()} className={cn('block text-[0.6875rem] text-subtle tabular', className)}>
+      {date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+    </time>
+  )
+}
+
+function BotMessage({ message, onNavigate, onAddToCart, addingId }) {
   return (
     <div className="flex items-start gap-2">
       <BotAvatar />
       <div className="min-w-0 flex-1 space-y-2">
-        <p className="w-fit max-w-full rounded-card rounded-tl-sm bg-raised px-3.5 py-2.5 text-[0.9375rem] leading-relaxed text-fg [overflow-wrap:anywhere]">
+        <p className="w-fit max-w-full whitespace-pre-line rounded-card rounded-tl-sm bg-raised px-3.5 py-2.5 text-[0.9375rem] leading-relaxed text-fg [overflow-wrap:anywhere]">
           {message.text}
         </p>
         {message.products?.length > 0 && (
           <ul className="space-y-2" aria-label="Sản phẩm gợi ý">
             {message.products.map((product) => (
-              <ProductRow key={product.id} product={product} onNavigate={onNavigate} />
+              <ProductRow
+                key={product.id}
+                product={product}
+                onNavigate={onNavigate}
+                onAddToCart={onAddToCart}
+                adding={addingId === product.id}
+              />
             ))}
           </ul>
         )}
@@ -112,6 +195,7 @@ function BotMessage({ message, onNavigate }) {
           </ul>
         )}
         {message.link && <ActionLink link={message.link} onNavigate={onNavigate} />}
+        <SentAt at={message.at} />
       </div>
     </div>
   )
@@ -141,11 +225,16 @@ function TypingIndicator() {
  * Esc hoặc nút X để đóng (focus trả về nút mở — do ChatLauncher lo).
  */
 export default function ChatPanel({ onClose }) {
-  const { messages, send, retry, reset, pending } = useChat()
+  // Đang ở trang chi tiết sản phẩm → gửi slug kèm tin nhắn để bot biết "cái này" là món nào.
+  const { pathname } = useLocation()
+  const productSlug = matchPath('/products/:slug', pathname)?.params.slug ?? null
+  const { messages, send, retry, reset, pending } = useChat(productSlug)
   const [draft, setDraft] = useState('')
   const inputRef = useRef(null)
   const logRef = useRef(null)
   const lastBot = messages.findLast((m) => m.from === 'bot')
+  // Mới mở chat ở trang sản phẩm → gợi ý câu hỏi về chính sản phẩm đó.
+  const suggestions = lastBot?.id === 'welcome' && productSlug ? PRODUCT_PAGE_SUGGESTIONS : lastBot?.suggestions
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -161,6 +250,14 @@ export default function ChatPanel({ onClose }) {
   }, [messages, pending])
 
   const onNavigate = () => isFullScreen() && onClose()
+
+  // Thêm vào giỏ ngay trong chat (toast báo kết quả). Chưa đăng nhập → sang trang đăng nhập (điện thoại đóng chat để thấy trang).
+  const loggedIn = useAuthStore((s) => Boolean(s.token))
+  const { addToCart, pendingProductId } = useAddToCartAction()
+  const onAddToCart = (product) => {
+    if (!loggedIn) onNavigate()
+    addToCart(product)
+  }
 
   const submit = (event) => {
     event.preventDefault()
@@ -217,13 +314,13 @@ export default function ChatPanel({ onClose }) {
         {messages.map((message) => {
           if (message.from === 'user') {
             return (
-              <p
-                key={message.id}
-                className="ml-auto w-fit max-w-[85%] rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-[0.9375rem] leading-relaxed text-on-primary [overflow-wrap:anywhere]"
-              >
-                <span className="sr-only">Bạn: </span>
-                {message.text}
-              </p>
+              <div key={message.id} className="ml-auto w-fit max-w-[85%]">
+                <p className="rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-[0.9375rem] leading-relaxed text-on-primary [overflow-wrap:anywhere]">
+                  <span className="sr-only">Bạn: </span>
+                  {message.text}
+                </p>
+                <SentAt at={message.at} className="mt-1 text-right" />
+              </div>
             )
           }
           if (message.from === 'error') {
@@ -241,14 +338,22 @@ export default function ChatPanel({ onClose }) {
               </div>
             )
           }
-          return <BotMessage key={message.id} message={message} onNavigate={onNavigate} />
+          return (
+            <BotMessage
+              key={message.id}
+              message={message}
+              onNavigate={onNavigate}
+              onAddToCart={onAddToCart}
+              addingId={pendingProductId}
+            />
+          )
         })}
         {pending && <TypingIndicator />}
       </div>
 
-      {!pending && lastBot?.suggestions?.length > 0 && messages.at(-1) === lastBot && (
+      {!pending && suggestions?.length > 0 && messages.at(-1) === lastBot && (
         <div className="flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none]" aria-label="Câu hỏi gợi ý" role="group">
-          {lastBot.suggestions.map((suggestion) => (
+          {suggestions.map((suggestion) => (
             <button
               key={suggestion}
               type="button"

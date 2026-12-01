@@ -5,7 +5,7 @@
 **Tính năng chính**
 
 - **Khách:** xem và lọc sản phẩm (danh mục, thương hiệu, độ tuổi, giá), yêu thích, giỏ hàng, đặt hàng (COD hoặc chuyển khoản bằng mã VietQR), theo dõi và huỷ đơn, yêu cầu trả hàng kèm ảnh / video, đọc tin tức.
-- **Hỗ trợ khách:** chatbot tìm hàng, tra đơn, giải đáp chính sách (theo kịch bản, không dùng AI, không tốn phí); nút gọi hotline.
+- **Hỗ trợ khách:** chatbot hiểu câu tự nhiên (không dấu, teencode, sai chính tả nhẹ), nhớ ngữ cảnh nhiều lượt, trả lời giá / còn hàng / độ tuổi của từng sản phẩm, so sánh, gợi ý món tương tự, tư vấn quà từng bước, xem giỏ hàng / yêu thích, gợi ý riêng theo lịch sử mua, thêm vào giỏ ngay trong chat, tra đơn (có thanh tiến trình), giải đáp chính sách và câu hỏi thường gặp; lời mời chat tự động (theo kịch bản, không dùng AI, không tốn phí); nút gọi hotline.
 - **Quản trị viên:** dashboard doanh thu, sản phẩm và ảnh (mô tả soạn bằng trình soạn thảo, chèn được ảnh), danh mục, thương hiệu, đơn hàng và thanh toán, trả hàng và hoàn tiền, kho và lịch sử kho, người dùng, banner, bài viết, cài đặt cửa hàng.
 - **Giao diện:** chế độ sáng / tối cho cả cửa hàng và trang quản trị, dùng tốt trên điện thoại, đạt độ tương phản WCAG AA.
 
@@ -13,7 +13,7 @@
 |---|---|
 | Backend | Laravel 13 (PHP 8.3), REST API `/api/v1`, Sanctum (token), MySQL |
 | Frontend | React 19 + Vite, React Router, TanStack Query, Zustand, Tailwind CSS 4 (cửa hàng), Ant Design 6 (trang quản trị) |
-| Kiểm thử | PHPUnit (360 trường hợp feature test), ESLint, Playwright (kịch bản giao diện) |
+| Kiểm thử | PHPUnit (417 trường hợp feature test), ESLint, Playwright (kịch bản giao diện) |
 
 ## Tài liệu
 
@@ -120,7 +120,7 @@ Truy cập **http://localhost:5173**. Trang quản trị ở **http://localhost:
 
 - **Tài khoản nhận chuyển khoản:** dữ liệu demo dùng số tài khoản mẫu `0000000000`. Muốn quét mã QR bằng app ngân hàng thật, vào **Admin → Cài đặt**, chọn ngân hàng, nhập số tài khoản và tên chủ tài khoản (in hoa, không dấu). Mã QR của các đơn chưa thanh toán đổi theo ngay.
 - **Hotline:** nhập số ở **Admin → Cài đặt → Liên hệ** để hiện nút gọi ở góc dưới bên phải cửa hàng (cạnh nút đổi giao diện sáng / tối).
-- **Chatbot:** nút chat màu xanh ở góc dưới bên phải. Bot trả lời theo kịch bản, không dùng AI (không cần khoá API, không cần mạng ngoài). Câu demo gợi ý: "có con gundam nào dưới 1 triệu không", "quà cho bé 6 tuổi" rồi "còn cái nào rẻ hơn không", "đơn hàng của tôi" (sau khi đăng nhập), "ship bao nhiêu tiền". Cách bot hiểu câu: xem UC14 trong `docs/use-cases.md`.
+- **Chatbot:** nút chat màu xanh ở góc dưới bên phải. Bot trả lời theo kịch bản, không dùng AI (không cần khoá API, không cần mạng ngoài). Câu demo gợi ý: "co gundum nao duoi 1tr ko" (sửa lỗi gõ + teencode) → "còn của Bandai không" → "cái thứ 2 giá bn" → "so sánh cái 1 và cái 2" → "xem mẫu khác"; "đồ chơi cho bé 6 tuổi" (bot hỏi tiếp trai hay gái) → "bé gái thì sao" (nhớ 6 tuổi, hỏi sở thích) → "LEGO" → "Dưới 300k"; mở một trang sản phẩm rồi hỏi "còn hàng không", "hợp bé mấy tuổi", "đắt quá"; "đơn hàng của tôi", "giỏ hàng của tôi", "gợi ý cho tôi", "huỷ đơn được không" (sau khi đăng nhập; bấm nút giỏ trên thẻ sản phẩm trong chat để thêm vào giỏ). Cách bot hiểu câu: xem UC14 trong `docs/use-cases.md` và mục 8 trong `docs/flows.md`.
 - **Làm mới dữ liệu:** chạy `php artisan app:reset-demo`. Lệnh xoá **toàn bộ** dữ liệu và ảnh đã tải lên rồi nạp lại dữ liệu demo, nên phải gõ `yes` xác nhận; thêm `--force` để bỏ qua bước hỏi. Lệnh từ chối chạy khi `APP_ENV=production`.
 
 ## 4. Cấu hình riêng của dự án (`backend/.env`)
@@ -157,7 +157,7 @@ backend/
   app/Enums/             Trạng thái đơn, thanh toán, trả hàng, lý do kho… (kèm luồng chuyển hợp lệ)
   app/Http/Controllers/  Api/ (cửa hàng) và Api/Admin/ (quản trị)
   app/Http/Requests/     Kiểm tra dữ liệu đầu vào (thông báo tiếng Việt)
-  app/Services/          Nghiệp vụ: đặt hàng, kho, trả hàng, giỏ, thống kê, chatbot
+  app/Services/          Nghiệp vụ: đặt hàng, kho, trả hàng, giỏ, thống kê, chatbot (Chatbot/: tìm hàng, hỏi sản phẩm, tư vấn quà, từ vựng)
   app/Support/           Tiện ích: cài đặt cửa hàng, VietQR, lọc HTML bài viết, bộ hiểu câu chatbot
   app/Queries/           Bộ lọc sản phẩm dùng chung (trang danh sách và chatbot)
   database/seeders/      Dữ liệu demo

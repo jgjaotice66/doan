@@ -166,7 +166,21 @@ Mã nguồn: `app/Services/DashboardService.php`.
 
 ## 8. Chatbot hỗ trợ khách
 
-Chatbot trả lời theo kịch bản, **không dùng AI**: không tốn phí, không cần khoá API, không cần mạng ngoài, và chỉ trả lời bằng dữ liệu thật trong database nên không bịa giá hay tồn kho.
+Chatbot trả lời theo kịch bản, **không dùng AI**: không tốn phí, không cần khoá API, không cần mạng ngoài, và chỉ trả lời bằng dữ liệu thật trong database nên không bịa giá hay tồn kho. Khác thanh tìm kiếm ở chỗ bot **hiểu câu nói tự nhiên** (sai chính tả, teencode), **nhớ ngữ cảnh** nhiều lượt, **trả lời đúng câu hỏi** về một sản phẩm, **so sánh**, **hỏi lại** khi khách hỏi chung chung, và **giải thích vì sao** gợi ý từng món.
+
+### Cấu trúc code
+
+| Lớp | Việc |
+|---|---|
+| `Support/ChatMessage` | Chuẩn hoá câu (bỏ dấu, chữ thường, teencode), tách giá / tuổi / mã đơn / "cái thứ 2", phần chữ còn lại làm từ khoá |
+| `Services/Chatbot/Vocabulary` | Từ vựng của shop (danh mục, thương hiệu, tên sản phẩm) + sửa lỗi gõ |
+| `Services/ChatbotService` | Điều phối: chuyển câu qua từng bộ xử lý, giữ `context` |
+| `Services/Chatbot/ProductQuestions` | Hỏi về 1 sản phẩm: giá, còn hàng, độ tuổi, thương hiệu, mô tả; so sánh; món tương tự; "đắt quá" |
+| `Services/Chatbot/GiftAdvisor` | Tư vấn quà từng bước: tuổi → bé trai / gái → sở thích → ngân sách, đọc lại điều đã biết |
+| `Services/Chatbot/ProductSearch` | Tìm sản phẩm, cộng dồn bộ lọc, "xem mẫu khác", dòng lý do trên thẻ |
+| `Services/Chatbot/AccountAssistant` | Việc với tài khoản khách: giỏ hàng, yêu thích, gợi ý riêng theo lịch sử mua / yêu thích, hỏi huỷ đơn |
+| `Services/Chatbot/OrderCard` | Thẻ đơn hàng gọn dùng chung |
+| `Services/Chatbot/Reply` | Dạng câu trả lời chung, định dạng tiền / số điện thoại, chọn cách nói |
 
 ### Luồng một tin nhắn
 
@@ -176,61 +190,117 @@ sequenceDiagram
     participant FE as React (ChatPanel)
     participant API as ChatController
     participant S as ChatbotService
-    participant M as ChatMessage
     participant DB as MySQL
 
-    K->>FE: Gõ "có con gundam nào dưới 800k không"
-    FE->>API: POST /chat { message, context } (kèm token nếu đã đăng nhập)
+    K->>FE: Đang xem trang RX-78-2, gõ "con hang ko shop"
+    FE->>API: POST /chat { message, context, product: "hg-1144-rx-78-2-gundam" }
     API->>API: ChatRequest kiểm tra (≤ 500 ký tự, context hợp lệ), giới hạn 20 tin/phút
-    API->>S: reply(message, context, user)
-    S->>M: Chuẩn hoá: bỏ dấu, chữ thường
-    S->>S: Dò từ khoá theo thứ tự ưu tiên (đơn hàng → đổi trả → thanh toán → ship → hotline)
-    S->>M: Tách giá "dưới 800k" → price_max = 800000; danh mục "gundam"; sắp xếp "rẻ"
-    S->>DB: Sản phẩm đang bán + ProductFilter (cùng bộ lọc với trang danh sách)
-    DB-->>S: Kết quả (tối đa 4)
-    S-->>FE: { intent: products, text, products, link "Xem tất cả", context, suggestions }
-    FE-->>K: Bong bóng trả lời + thẻ sản phẩm + câu gợi ý
-    Note over FE: Lưu context; câu sau "còn cái nào rẻ hơn không?" gửi lại context
+    API->>S: reply(message, context, user, product)
+    S->>S: Chuẩn hoá: bỏ dấu, teencode "ko" → "khong"; sửa lỗi gõ theo từ vựng shop
+    S->>DB: Lấy sản phẩm đang mở (chỉ sản phẩm đang bán)
+    S->>S: Lần lượt các bộ xử lý → ProductQuestions nhận: hỏi "còn hàng", "cái này" = sản phẩm đang mở
+    S-->>FE: { intent: product_info, text: "… chỉ còn 3 cái thôi, bạn đặt sớm nhé.", products, context.focus, suggestions }
+    FE-->>K: Bong bóng trả lời + thẻ sản phẩm + câu gợi ý ("Hợp bé mấy tuổi?", "Có món nào tương tự không?")
+    Note over FE: Lưu context; câu sau gửi lại để bot nhớ đang nói về món nào
 ```
 
 ### Cách chọn câu trả lời
 
 ```mermaid
 flowchart TD
-    A[Tin nhắn] --> B[Chuẩn hoá: bỏ dấu, chữ thường]
-    B --> C{Có từ khoá đơn hàng<br/>hoặc mã đơn TS…?}
-    C -- có --> C1{Đã đăng nhập?}
-    C1 -- chưa --> C2[Mời đăng nhập]
-    C1 -- rồi --> C3[Đơn theo mã / 3 đơn gần nhất<br/>chỉ đơn của chính khách]
-    C -- không --> D{Đổi trả / thanh toán /<br/>phí ship / hotline?}
-    D -- có --> D1[Trả lời chính sách<br/>lấy từ cấu hình thật]
-    D -- không --> E[Tách giá, độ tuổi, danh mục,<br/>thương hiệu, sắp xếp; phần chữ còn lại = tên]
-    E --> F{Có điều kiện hoặc<br/>giống câu hỏi xem hàng?}
-    F -- có --> G[Tìm sản phẩm]
-    G --> H{Có kết quả?}
-    H -- có --> H1[Tối đa 4 thẻ + link trang danh sách đã lọc]
-    H -- không --> I[Nới dần: bỏ danh mục, rồi bỏ từ khoá<br/>và nói rõ đã nới]
-    F -- không --> J{Chào / cảm ơn?}
-    J -- có --> J1[Chào lại, giới thiệu khả năng]
-    J -- không --> K[Không hiểu: xin lỗi,<br/>gợi ý câu hỏi + số hotline]
+    A[Tin nhắn] --> B[Chuẩn hoá: bỏ dấu, chữ thường, teencode<br/>sửa lỗi gõ theo từ vựng shop]
+    B --> AC{Huỷ đơn / giỏ hàng / yêu thích /<br/>gợi ý cho tôi?}
+    AC -- có --> AC1[Đọc tài khoản của khách<br/>chưa đăng nhập thì mời đăng nhập]
+    AC -- không --> FQ{Câu hỏi thường gặp?<br/>cách đặt hàng, chính hãng, tài khoản}
+    FQ -- có --> FQ1[Trả lời theo quy trình thật của shop]
+    FQ -- không --> C{Đơn hàng / đổi trả / thanh toán /<br/>phí ship / hotline?}
+    C -- có --> C1[Trả lời từ dữ liệu thật<br/>đơn chỉ của chính khách]
+    C -- không --> D{Đang tư vấn quà và câu này<br/>trả lời câu bot vừa hỏi?}
+    D -- có --> D1[Ghi nhận tuổi / trai-gái / sở thích / ngân sách<br/>→ hỏi bước còn thiếu hoặc ra danh sách]
+    D -- không --> E{Hỏi về 1 sản phẩm?<br/>cái thứ 2, cái này, tên món, trang đang mở}
+    E -- có --> E1[Chỉ trả lời phần được hỏi: giá, còn hàng,<br/>độ tuổi, hãng, mô tả; so sánh; tương tự; đắt quá]
+    E -- không --> F{Hỏi quà / đồ chơi cho bé<br/>mà chưa nêu loại, giá?}
+    F -- có --> F1[Dùng lại tuổi / trai-gái đã biết, hỏi bước còn thiếu:<br/>tuổi → trai-gái → sở thích → ngân sách]
+    F -- không --> G{Xem mẫu khác?}
+    G -- có --> G1[Các món chưa xem của cùng bộ lọc]
+    G -- không --> H[Tách giá, tuổi, danh mục, thương hiệu,<br/>sắp xếp, giảm giá; phần chữ còn lại = tên]
+    H --> I{Chỉ nêu thêm điều kiện?}
+    I -- có --> I1[Cộng vào bộ lọc cũ]
+    I -- không --> I2[Tìm mới, nhớ tuổi của bé]
+    I1 --> J[Tối đa 4 thẻ + lý do gợi ý + link danh sách;<br/>không ra thì nới dần và nói rõ]
+    I2 --> J
+    H -- không giống tìm hàng --> K{Chào / cảm ơn?}
+    K -- có --> K1[Chào lại / gợi ý theo trang đang mở]
+    K -- không --> L[Không hiểu: xin lỗi,<br/>gợi ý câu hỏi + số hotline]
 ```
 
-### Bộ hiểu câu (`app/Support/ChatMessage.php`)
+### Bộ hiểu câu
 
 | Khách gõ | Bot hiểu |
 |---|---|
+| "ko", "k", "j", "bn", "dc", "v", "sp", "sdt"… | không, gì, bao nhiêu, được, vậy, sản phẩm, số điện thoại ("500 k" vẫn là 500 nghìn) |
+| "gundum", "tamia", "lufy" | Gundam, Tamiya, Luffy (sửa lỗi gõ, bot nói rõ "Mình hiểu “gundum” là “Gundam” nhé") |
 | "dưới 800k", "không quá 800.000đ" | giá ≤ 800.000 |
 | "trên 500k", "2 triệu trở lên" | giá ≥ … |
 | "từ 1 đến 2 triệu" | 1.000.000 – 2.000.000 (số đầu mượn đơn vị của số sau) |
 | "tầm 1 triệu", "khoảng 1tr" | 800.000 – 1.200.000 (±20%) |
 | "1tr5", "1.5 triệu", "2 củ" | 1.500.000, 1.500.000, 2.000.000 |
 | "bé 6 tuổi" | sản phẩm có độ tuổi tối thiểu ≤ 6 |
-| "gunpla", "mô hình xe", "board game"… | danh mục (theo tên, slug và tên gọi khác) |
+| "gunpla", "mô hình xe", "lắp ráp", "board game"… | danh mục (theo tên, slug và tên gọi khác) |
 | "bandai", "good smile"… | thương hiệu |
 | "rẻ nhất", "đắt nhất", "bán chạy", "mới nhất" | cách sắp xếp |
+| "đang giảm giá", "khuyến mãi" | chỉ món đang giảm giá |
+| "cái thứ 2", "cái đầu tiên", "cái cuối", "cái 1 và cái 3" | vị trí trong danh sách vừa hiện |
+| "nó", "cái này", "sản phẩm này" | món đang bàn, hoặc trang sản phẩm đang mở |
+| "còn hàng không", "giá bao nhiêu", "hợp bé mấy tuổi", "hãng nào", "giới thiệu" | phần cần trả lời về sản phẩm |
+| "so sánh", "tương tự", "đắt quá" | so sánh 2 món / món cùng loại giá gần / món cùng loại rẻ hơn |
 | phần chữ còn lại, VD "nendoroid miku" | tìm theo tên: phải có đủ các từ, không cần liền nhau |
 
-- **Câu nối tiếp:** bot trả về `context` (bộ lọc vừa dùng, giá rẻ nhất / đắt nhất đã hiện). "Còn cái nào rẻ hơn không?" giữ nguyên bộ lọc và đặt giá tối đa thấp hơn món rẻ nhất vừa hiện; "xịn hơn" thì ngược lại.
-- **An toàn:** tra đơn chỉ trong đơn của tài khoản đang gửi token. Đoán mã đơn của người khác chỉ nhận câu "không thấy đơn". Sản phẩm ẩn hoặc đã xoá không bao giờ hiện.
+Sửa lỗi gõ chỉ làm khi chắc chắn: từ dài ≥ 4 ký tự, không phải từ tiếng Việt thông dụng, cùng chữ cái đầu, lệch 1 ký tự (2 nếu từ dài ≥ 7) và chỉ có đúng một từ gần nhất.
+
+### Trí nhớ cuộc trò chuyện (`context`)
+
+Bot không lưu gì trên server. Mỗi câu trả lời kèm `context`, frontend gửi lại nguyên vẹn ở tin sau:
+
+| Khoá | Dùng để |
+|---|---|
+| `q`, `category`, `brand`, `min_age`, `price_min`, `price_max`, `sort`, `on_sale` | Bộ lọc đang dùng. "Còn của Bandai không?" cộng thêm vào; đổi danh mục / tên thì tìm mới nhưng vẫn nhớ tuổi của bé |
+| `min_shown`, `max_shown` | "Còn cái nào rẻ hơn / xịn hơn không?" |
+| `shown`, `seen` | "Cái thứ 2…" (danh sách vừa hiện); "Xem mẫu khác" không lặp món đã xem |
+| `focus`, `page` | Món đang bàn ("nó", "cái này"); mở trang sản phẩm khác thì "cái này" đổi theo |
+| `gift`, `ask`, `done`, `gender` | Tư vấn quà: câu đang hỏi dở (`age` / `gender` / `interest` / `budget`), các bước đã trả lời hoặc bỏ qua (không hỏi lại), bé trai / gái (`any` = không quan trọng) |
+
+Câu không liên quan (hỏi phí ship giữa chừng) được trả lời bình thường, trí nhớ giữ nguyên, chỉ bỏ câu đang hỏi dở.
+
+### Tư vấn quà từng bước
+
+Các bước theo thứ tự: **tuổi → bé trai hay gái → bé thích loại nào → ngân sách**. Mỗi lượt bot gom những gì đã biết (trong câu vừa gõ + `context`) rồi chỉ hỏi **bước còn thiếu đầu tiên**:
+
+- Câu đã có sẵn thông tin thì bỏ qua bước đó: "đồ chơi cho bé 6 tuổi" → cho xem luôn vài món hợp 6 tuổi và hỏi "bé trai hay bé gái?".
+- Khách nêu thêm thông tin ở bất kỳ lúc nào thì bot cập nhật rồi đi tiếp, **không bắt đầu lại**: "bé gái thì sao?" giữ tuổi 6, đổi sang gợi ý cho bé gái. Đã tư vấn xong mà hỏi "còn bé trai thì sao?" thì nhớ tuổi, chỉ hỏi lại sở thích. Gõ một con số sau khi đã có danh sách: số nhỏ (≤ 18) là tuổi, số lớn là ngân sách ("500" = 500k).
+- "Sao cũng được" / "trai gái gì cũng được" → bước đó ghi vào `done`, không hỏi lại.
+- Đã biết tuổi thì mỗi câu hỏi đều kèm vài món phù hợp, câu hỏi chỉ để lọc kỹ hơn. Phụ kiện không được gợi ý làm quà khi khách chưa chọn loại.
+- Ngân sách không có món nào → bot nói rõ và đưa mấy món rẻ nhất còn lại thay vì dừng.
+
+**Bé trai / gái:** shop không phân loại sản phẩm theo giới tính. Biết là bé trai hay gái thì bot **xếp các loại bé hay thích lên đầu** (bé trai: Gundam, Mô hình xe, LEGO; bé gái: LEGO, Funko Pop, Anime Figure), đổi thứ tự nút gợi ý sở thích và gọi đúng "bé trai / bé gái" trong câu, **không loại bớt sản phẩm**.
+
+### Giống chatbot các sàn: tài khoản, câu hỏi thường gặp, thao tác ngay trong chat
+
+| Khách hỏi | Bot làm | Ghi chú |
+|---|---|---|
+| "giỏ hàng của tôi" | Liệt kê món trong giỏ (số lượng trên dòng lý do), tạm tính + phí ship = tổng; báo món hết hàng / ngừng bán; nút "Thanh toán ngay" (hoặc "Mở giỏ hàng" khi có món không mua được) | Dùng `CartService::summary` — cùng cách tính với trang giỏ hàng |
+| "sản phẩm yêu thích của tôi" | Món đã lưu (mới lưu trước), nhắc món đang giảm giá / tạm hết hàng | Hỏi tiếp "cái thứ 2…", "so sánh…" được vì bot ghi nhớ danh sách vừa hiện |
+| "gợi ý cho tôi", "có gì hợp với mình" | Món bán chạy cùng danh mục với những gì khách đã mua / yêu thích, bỏ món đã mua; chưa có lịch sử thì đưa món bán chạy nhất | Chưa đăng nhập: mời đăng nhập để gợi ý chuẩn hơn |
+| "huỷ đơn được không" | Giải thích quy tắc (tự huỷ khi "Chờ xác nhận", đã xác nhận / đang giao thì gọi hotline, đã chuyển khoản thì shop hoàn tiền) + các đơn còn huỷ được | Bot không tự huỷ — khách bấm "Huỷ đơn" trong trang chi tiết đơn (tránh huỷ nhầm) |
+| "đặt hàng như thế nào", "hàng có chính hãng không", "đổi mật khẩu ở đâu" | Trả lời theo quy trình thật của shop; quên mật khẩu → hotline | Không hứa chính sách shop không có |
+| "xin chào" khi đã đăng nhập | Chào theo tên | Tin chào đầu tiên cũng gọi tên và gợi ý "Giỏ hàng của tôi", "Gợi ý cho tôi" |
+
+Trên giao diện: mỗi thẻ sản phẩm trong chat có **nút thêm vào giỏ** (chưa đăng nhập thì chuyển sang trang đăng nhập); thẻ đơn hàng có **thanh tiến trình** Đặt → Xác nhận → Giao → Hoàn thành; mỗi tin có **giờ gửi**; sau 8 giây ở trang, **bong bóng mời chat** hiện cạnh nút chat kèm chấm đỏ (mỗi phiên một lần, ở trang sản phẩm thì mời hỏi về chính món đó).
+
+### Dòng lý do trên thẻ sản phẩm
+
+Mỗi thẻ có tối đa 2 lý do lấy từ dữ liệu thật, theo thứ tự: đang giảm X% → chỉ còn N cái / tạm hết → hợp bé từ X tuổi (khi khách nêu tuổi) → đã bán N (khi xếp theo bán chạy) → shop đề xuất.
+
+- **An toàn:** tra đơn chỉ trong đơn của tài khoản đang gửi token. Đoán mã đơn của người khác chỉ nhận câu "không thấy đơn". Sản phẩm ẩn hoặc đã xoá không bao giờ hiện, kể cả khi gửi slug của trang ẩn.
 - **Lịch sử chat** chỉ nằm trong `sessionStorage` của trình duyệt, không lưu database, và tự xoá khi đăng nhập hoặc đăng xuất.
-- **Giới hạn:** bot không suy luận hay so sánh ("nên mua RG hay MG?"). Những câu đó bot nhận là chưa hiểu và chuyển sang hotline. Nếu sau này cần, có thể nối thêm mô hình AI (VD Ollama chạy trên máy) ở bước "không hiểu" mà không phải sửa các bước trước.
+- **Giới hạn:** bot không hiểu ý kiến chủ quan ("cái nào đẹp hơn?") hay câu ngoài phạm vi shop; những câu đó bot nói thẳng là chưa hiểu và gợi ý hotline. Nếu sau này cần, có thể nối thêm mô hình AI (VD Ollama chạy trên máy) ở bước "không hiểu" mà không phải sửa các bước trước.

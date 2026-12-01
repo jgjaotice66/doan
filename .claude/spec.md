@@ -100,6 +100,6 @@ Khác so với kế hoạch ban đầu:
 - **Doanh thu:** chỉ tính đơn hoàn thành **và** đã thanh toán, theo `completed_at`; trừ tiền hoàn trả hàng vào ngày hoàn (xem `docs/flows.md`).
 - **Mô tả sản phẩm:** HTML từ trình soạn thảo (có ảnh), không còn là chữ thường (task 50).
 
-Tính năng bổ sung (task 42–52, xem `tasks/README.md`): cài đặt cửa hàng, hoàn tiền đơn huỷ, trả hàng sau khi giao, ngưỡng sắp hết theo cấp, giao diện sáng / tối + hotline, nâng cấp giao diện cửa hàng và admin, **chatbot theo kịch bản** (không dùng AI, `POST /chat`), mô tả sản phẩm có ảnh + "Xem thêm", cảnh báo tồn kho ở trang Sản phẩm admin.
+Tính năng bổ sung (task 42–54, xem `tasks/README.md`): cài đặt cửa hàng, hoàn tiền đơn huỷ, trả hàng sau khi giao, ngưỡng sắp hết theo cấp, giao diện sáng / tối + hotline, nâng cấp giao diện cửa hàng và admin, **chatbot theo kịch bản** (không dùng AI, `POST /chat`), mô tả sản phẩm có ảnh + "Xem thêm", cảnh báo tồn kho ở trang Sản phẩm admin; task 53 nâng cấp chatbot (sửa lỗi gõ / teencode, hỏi về 1 sản phẩm, so sánh, nhớ ngữ cảnh, tư vấn quà từng bước — vẫn không dùng AI); task 54 logo lớn hơn + chatbot giống các sàn (giỏ hàng, yêu thích, gợi ý riêng, huỷ đơn, câu hỏi thường gặp, thêm vào giỏ trong chat, lời mời chat).
 
-Kết quả kiểm thử hiện tại: 360 trường hợp PHPUnit đạt, lint / build đạt (chi tiết `docs/testing.md`).
+Kết quả kiểm thử hiện tại: 417 trường hợp PHPUnit đạt, lint / build đạt (chi tiết `docs/testing.md`).

@@ -4,7 +4,7 @@
 
 | Hạng mục | Lệnh | Kết quả |
 |---|---|---|
-| Backend (PHPUnit, feature test) | `cd backend && php artisan test` | ✅ **360 trường hợp, 2054 assertion**, không lỗi |
+| Backend (PHPUnit, feature test) | `cd backend && php artisan test` | ✅ **417 trường hợp, 2285 assertion**, không lỗi |
 | Lint frontend | `cd frontend && npm run lint` | ✅ không lỗi |
 | Build frontend | `cd frontend && npm run build` | ✅ build thành công |
 | Kịch bản trên giao diện (Playwright) | xem mục 3 | ✅ 23/23 bước của luồng chính + các kiểm tra giao diện ở mục 4 |
@@ -13,7 +13,7 @@ Test backend chạy trên database riêng `toystore_test` (khai báo trong `back
 
 ## 2. Kiểm thử tự động theo chức năng
 
-Backend được làm theo TDD: viết test trước, chạy thấy đỏ, rồi mới viết code cho xanh. Có 314 hàm test; một số hàm chạy nhiều bộ dữ liệu (data provider) nên ra tổng 360 trường hợp.
+Backend được làm theo TDD: viết test trước, chạy thấy đỏ, rồi mới viết code cho xanh. Có 371 hàm test; một số hàm chạy nhiều bộ dữ liệu (data provider) nên ra tổng 417 trường hợp.
 
 | Nhóm chức năng | File test | Số hàm | Nội dung chính |
 |---|---|---|---|
@@ -22,7 +22,9 @@ Backend được làm theo TDD: viết test trước, chạy thấy đỏ, rồi
 | Giỏ hàng, yêu thích | `CartTest`, `WishlistTest` | 18 | Không vượt tồn kho; báo dòng đã hết hàng / ngừng bán; mỗi khách chỉ thấy giỏ của mình |
 | Đặt hàng, trạng thái đơn | `PlaceOrderTest`, `OrderStatusTest` | 23 | Trừ kho + ghi lịch sử kho; hết hàng thì 422 và không tạo đơn; chụp giá; huỷ thì hoàn kho; chuyển trạng thái sai luồng bị từ chối; không xem được đơn người khác |
 | Trả hàng | `ReturnRequestTest`, `Admin/ReturnManageTest` | 23 | Chỉ đơn hoàn thành, trong hạn `RETURN_DAYS`; không trả quá số đã mua; duyệt / từ chối / nhận hàng (nhập lại kho) / hoàn tiền; giới hạn số tiền hoàn |
-| Chatbot | `ChatbotTest` | 27 | Hiểu giá ("dưới 800k", "1tr5", "từ 1 đến 2 triệu"…), độ tuổi, danh mục, thương hiệu, câu không dấu; câu nối tiếp "rẻ hơn"; tra đơn chỉ của chính mình; chính sách lấy từ cấu hình; không hiểu thì đưa hotline; giới hạn 20 tin / phút |
+| Chatbot – cơ bản | `ChatbotTest` | 27 | Hiểu giá ("dưới 800k", "1tr5", "từ 1 đến 2 triệu"…), độ tuổi, danh mục, thương hiệu, câu không dấu; câu nối tiếp "rẻ hơn"; tra đơn chỉ của chính mình; chính sách lấy từ cấu hình; không hiểu thì đưa hotline; giới hạn 20 tin / phút |
+| Chatbot – hội thoại thông minh | `ChatbotConversationTest` | 44 | Sửa lỗi gõ theo tên danh mục / sản phẩm, teencode ("ko", "bn", "500 k" vẫn là nghìn); hỏi giá / còn hàng / độ tuổi / mô tả của sản phẩm đang mở, "cái thứ 2", "nó", tên món — chỉ trả lời phần được hỏi; so sánh 2 món; món tương tự (gồm món rẻ hơn, từng lỗi tràn số), "đắt quá"; cộng dồn bộ lọc, đổi chủ đề vẫn nhớ tuổi, "xem mẫu khác" không lặp; tư vấn quà từng bước (tuổi → trai / gái → sở thích → ngân sách, bỏ qua được và không hỏi lại; "đồ chơi cho bé 6 tuổi" hỏi tiếp trai / gái; "bé gái thì sao" giữ tuổi đã biết, không bắt đầu lại; bé gái / trai đổi thứ tự ưu tiên nhưng không ẩn món nào; trả lời tuổi muộn; số sau danh sách = đổi ngân sách; ngân sách không có món thì đưa món rẻ nhất; không gợi ý phụ kiện); câu hỏi khác giữa chừng vẫn trả lời đúng và giữ ngữ cảnh; trang sản phẩm ẩn bị bỏ qua; dòng lý do trên thẻ |
+| Chatbot – tài khoản & câu hỏi thường gặp | `ChatbotAccountTest` | 13 | Giỏ hàng: cần đăng nhập, chỉ giỏ của mình, số lượng + tổng tiền gồm phí ship, cảnh báo món không mua được, giỏ trống; yêu thích: nhắc món đang giảm giá; gợi ý riêng: món cùng danh mục chưa mua, chưa có lịch sử thì đưa món bán chạy; huỷ đơn: quy tắc + chỉ liệt kê đơn chờ xác nhận; cách đặt hàng, hàng chính hãng, tài khoản; chào theo tên |
 | Thông tin shop, hotline | `HotlineTest` | 8 | `/shop` trả hotline, số ngày đổi trả, phí ship; admin lưu / xoá hotline; kiểm tra định dạng số |
 | Quản trị: sản phẩm, danh mục, thương hiệu | `Admin/ProductTest`, `Admin/CategoryBrandTest` | 41 | CRUD, tải / sắp xếp / xoá ảnh, xoá mềm; lọc hết hàng / sắp hết và đếm cảnh báo tồn kho; mô tả HTML được lọc (bỏ script, giữ ảnh), chữ thường thành đoạn văn, ảnh bị bỏ khỏi mô tả thì xoá file; không xoá danh mục / thương hiệu còn sản phẩm |
 | Quản trị: đơn hàng | `Admin/OrderManageTest` | 20 | Lọc, tìm; xác nhận đã nhận tiền; COD tự đánh dấu đã trả khi hoàn thành; ghi nhận hoàn tiền đơn huỷ |
@@ -75,6 +77,8 @@ Chụp màn hình bằng Playwright ở máy tính (1366 px) và điện thoại
 | Đổi sáng / tối | Đổi ở cửa hàng thì admin giữ nguyên; tải lại trang không bị nháy màu; header sáng màu đỏ cam, ô tìm kiếm và menu xổ xuống vẫn sáng, dễ đọc | ✅ |
 | Nút hotline | Ẩn khi chưa nhập số; di chuột hiện số; trên trang sản phẩm ở điện thoại tự đẩy lên trên thanh mua hàng | ✅ |
 | Chatbot | "có con gundam nào dưới 1 triệu không" ra 4 sản phẩm Gundam đúng khoảng giá; "quà cho bé 6 tuổi" rồi "còn cái nào rẻ hơn không" giữ điều kiện tuổi và hạ giá; "đơn hàng của tôi" khi chưa đăng nhập thì mời đăng nhập, sau khi đăng nhập hiện 3 đơn gần nhất; Esc đóng khung và trả focus về nút chat | ✅ |
+| Chatbot hội thoại (trang sản phẩm) | Mở chat ở trang RX-78-2: gợi ý sẵn "Còn hàng không?", "Giá bao nhiêu?"…; "con hang ko shop" → "chỉ còn 3 cái"; "co mon nao tuong tu ko" → 4 Gundam giá gần, có dòng lý do "✦ Giảm 30%"; "so sanh cai 1 va cai 2" → bảng so sánh xuống dòng rõ ràng; "mua qua tang be gai" → hỏi tuổi bé gái kèm nút chọn nhanh; máy tính (tối) và điện thoại (sáng) | ✅ |
+| Logo, mời chat, thao tác trong chat | Logo header to hơn ở máy tính và điện thoại; sau 8 giây bong bóng "Cần tìm quà cho bé?" + chấm đỏ hiện cạnh nút chat, không che nội dung chính; đăng nhập khách demo → chat chào theo tên; "gundam duoi 1tr" → bấm nút giỏ trên thẻ RX-78-2 → toast "Đã thêm", số trên icon giỏ ở header tăng; "gio hang cua toi" → đúng món, số lượng, tổng tiền gồm ship, nút "Thanh toán ngay"; "don hang cua toi" → thẻ đơn có thanh tiến trình đúng bước; mỗi tin có giờ gửi | ✅ |
 | Admin trên điện thoại | Danh sách đơn hàng / sản phẩm hiện dạng thẻ; nút "Bộ lọc" có số bộ lọc đang bật; ô tìm kiếm không bị bóp hẹp | ✅ |
 | Mô tả sản phẩm có ảnh | Admin gõ mô tả dài và chèn ảnh bằng nút ảnh của trình soạn thảo, lưu; trang sản phẩm hiện mô tả bên dưới, thu gọn có lớp mờ, bấm “Xem thêm” mở hết (`aria-expanded` đúng), “Thu gọn” cuộn về đầu phần mô tả; máy tính và điện thoại, sáng và tối | ✅ |
 | Cảnh báo tồn kho (admin) | Trang Sản phẩm hiện "Cần nhập hàng: 2 sản phẩm đã hết hàng, 5 sản phẩm sắp hết"; nút "Xem hết hàng" lọc đúng 2 sản phẩm; badge menu = 7; điện thoại: cụm nút xuống dưới, không bóp tiêu đề | ✅ |
@@ -95,6 +99,10 @@ Chụp màn hình bằng Playwright ở máy tính (1366 px) và điện thoại
 | Icon trình soạn bài viết bị chìm ở chế độ tối | Quill ghi cứng màu `#444` → đổi theo token của theme | ✅ |
 | Chữ trong bài viết / mô tả sửa qua trình soạn thảo bị ngắt giữa từ | Quill 2 ghi mọi dấu cách thành `&nbsp;` → server đổi về dấu cách thường khi lọc HTML | ✅ (có test) |
 | Chatbot hiểu "hot wheels" thành "bán chạy" | Từ "hot" bị coi là từ sắp xếp → chỉ nhận "đang hot", "hot nhất" | ✅ (có test) |
+| Chatbot "sửa" chữ "duoi" (dưới) thành thương hiệu "DC" | Từ điển sửa lỗi gõ đưa tên thương hiệu qua bước teencode ("DC" → "duoc") → từ điển dùng tên gốc chỉ bỏ dấu, thêm từ tiếng Việt thông dụng vào danh sách không sửa | ✅ |
+| Chatbot lỗi SQL khi tìm món tương tự rẻ hơn | Cột giá kiểu số không âm, phép trừ ra số âm → MySQL báo tràn số → ép sang số có dấu trước khi trừ | ✅ (có test) |
+| Chatbot lấy chữ "cả" trong "board game cho cả nhà" làm từ khoá, khớp bừa "Tamiya" | Từ 2 ký tự còn sót lại sau khi bỏ từ đệm → thêm các từ ngắn hay gặp vào danh sách từ đệm | ✅ (có test) |
+| Chatbot hỏi lại tuổi khi khách nói "bé gái thì sao", và không hỏi trai / gái khi câu đã có tuổi | Tư vấn quà đi theo vị trí bước cố định và câu nói thêm thông tin không được coi là câu trả lời → bot bắt đầu lại từ đầu. Đổi sang máy trạng thái: mỗi lượt gom điều đã biết (câu + `context`), chỉ hỏi bước còn thiếu, thêm bước trai / gái | ✅ (có test) |
 
 ## 6. Kiểm tra thủ công còn lại
 

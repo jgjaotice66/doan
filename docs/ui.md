@@ -54,14 +54,14 @@ Mọi màu khai báo một lần trong `frontend/src/index.css` dưới dạng t
 
 | Khu vực | Điểm chính |
 |---|---|
-| Header | Dính trên cùng khi cuộn. Logo, menu **Danh mục** xổ xuống (di chuột hoặc bấm; Esc để đóng), ô tìm kiếm, yêu thích, giỏ hàng có số lượng. Điện thoại: nút menu mở ngăn kéo bên trái. |
+| Header | Dính trên cùng khi cuộn. Logo chữ TOY**STORE** cỡ lớn (24 px trên điện thoại, 30 px từ màn hình vừa trở lên), menu **Danh mục** xổ xuống (di chuột hoặc bấm; Esc để đóng), ô tìm kiếm, yêu thích, giỏ hàng có số lượng. Điện thoại: nút menu mở ngăn kéo bên trái. |
 | Trang chủ | Slider banner (có nút dừng), cam kết của shop (đổi trả 10 ngày, giao toàn quốc…), danh mục có icon, sản phẩm nổi bật, hàng mới, tin mới. |
 | Thẻ sản phẩm | Ảnh vuông. Di chuột thì nổi lên và đổi sang ảnh thứ 2. Có nhãn giảm giá, "Hết hàng", nút yêu thích và thêm vào giỏ. |
 | Danh sách sản phẩm | Bộ lọc nằm trên URL (chia sẻ link được, nút Back quay lại bộ lọc trước); điện thoại có ngăn bộ lọc riêng. |
 | Chi tiết sản phẩm | Thư viện ảnh, giá, tồn kho, cam kết của shop. Bên dưới là **mô tả** rộng hết khung (chữ + ảnh, cùng kiểu chữ với bài viết). Mô tả cao quá ~32rem thì thu gọn, mờ dần ở cuối, có nút "Xem thêm" / "Thu gọn" (bấm Thu gọn thì cuộn về đầu phần mô tả). Trên điện thoại, cuộn qua nút "Thêm vào giỏ" thì hiện **thanh mua hàng dính đáy**. |
 | Footer | 4 cột: giới thiệu shop, danh mục, chính sách, hỗ trợ. |
 | Nút nổi góc phải dưới | Đổi sáng / tối, gọi hotline (di chuột hiện số), mở **chatbot**. Tự đẩy lên khi thanh mua hàng dính đáy đang hiện, để không che nhau. |
-| Chatbot | Máy tính: khung nổi 24rem; điện thoại: phủ kín màn hình. Tin của khách màu vàng bên phải, của bot màu xám bên trái kèm avatar robot. Có thẻ sản phẩm / đơn hàng bấm được, câu gợi ý nhanh, hiệu ứng "đang trả lời…", nút "Thử lại" khi lỗi mạng. |
+| Chatbot | Máy tính: khung nổi 24rem; điện thoại: phủ kín màn hình. Tin của khách màu vàng bên phải, của bot màu xám bên trái kèm avatar robot. Có thẻ sản phẩm / đơn hàng bấm được; dưới mỗi thẻ sản phẩm là dòng lý do gợi ý (icon lấp lánh, màu chính, có chữ cho trình đọc màn hình "Lý do gợi ý"); câu gợi ý nhanh đổi theo ngữ cảnh (mở ở trang sản phẩm thì gợi ý câu hỏi về món đó, đang tư vấn quà thì là nút chọn tuổi / sở thích / ngân sách); bảng so sánh giữ xuống dòng; nút **thêm vào giỏ** 44 px trên từng thẻ sản phẩm (vòng xoay khi đang thêm, mờ khi hết hàng); thẻ đơn có **thanh tiến trình** 4 bước (có nhãn chữ, không chỉ dựa vào màu); **giờ gửi** nhỏ dưới mỗi tin; hiệu ứng "đang trả lời…", nút "Thử lại" khi lỗi mạng. **Bong bóng mời chat** hiện cạnh nút chat sau 8 giây kèm chấm đỏ (nhãn nút đổi thành "…có tin mới" cho trình đọc màn hình), bấm X để tắt, mỗi phiên một lần. |
 
 Trạng thái chờ và lỗi có ở mọi trang: khung xương (skeleton) khi đang tải, thông báo khi danh sách trống, khối lỗi có nút "Thử lại", trang 404 riêng.
 

@@ -16,7 +16,7 @@ class ChatMessage
     private const AMOUNT = '(\d+(?:[.,]\d+)*)\s*(k|nghin|ngan|tr|trieu|cu|d|dong|vnd)?(\d{1,2})?\b';
 
     /** Từ đệm, từ chung chung — không dùng để tìm theo tên. */
-    private const STOPWORDS = [
+    public const STOPWORDS = [
         'a', 'ah', 'a', 'ak', 'ad', 'shop', 'oi', 'nhe', 'nha', 'nhi', 'ha', 'vay', 'the', 'co', 'khong', 'ko', 'k', 'kh', 'hong',
         'nao', 'gi', 'cho', 'minh', 'toi', 'tui', 'em', 'anh', 'chi', 'ban', 'mua', 'muon', 'can', 'tim', 'kiem', 'xem',
         'hoi', 'gia', 're', 'dat', 'mac', 'san', 'pham', 'sp', 'hang', 'loai', 'mau', 'mot', 'may', 'vai', 'nhung', 'cac',
@@ -27,9 +27,27 @@ class ChatMessage
         'ah', 'uh', 'um', 'oke', 'ok', 'pho', 'bien', 'cao', 'cap', 'xin', 'sao', 'nhu', 'ntn',
         // Dịp tặng quà, người nhận — không phải tên sản phẩm.
         'sinh', 'noel', 'giang', 'sinh', 'tet', 'dip', 'le', 'ky', 'niem', 'yeu', 'vo', 'chong', 'chau', 'ny', 'ngay', 'nam', 'nu',
+        'roi', 'cung', 'truoc', 'luon', 'chua', 'phai', 'vang', 'da',
+        // Từ ngắn hay gặp — giữ lại sẽ khớp bừa vào tên ("ca" khớp "Tamiya", "Tomica").
+        'ca', 'deu', 'het', 'tat', 'dinh', 'nhom', 'tu', 'den', 'di', 'de', 'cu', 'that', 'thoi', 'chi', 'nen', 'lay', 'dang',
     ];
 
-    public readonly string $text;
+    /** Viết tắt / teencode hay gặp → từ đầy đủ (đã bỏ dấu). "k" đứng sau số là "nghìn" nên xử lý riêng. */
+    private const TEENCODE = [
+        'ko' => 'khong', 'kh' => 'khong', 'hk' => 'khong', 'hok' => 'khong', 'kg' => 'khong', 'khg' => 'khong', 'hem' => 'khong',
+        'j' => 'gi', 'gj' => 'gi', 'bn' => 'bao nhieu', 'bnhieu' => 'bao nhieu', 'bnh' => 'bao nhieu', 'nhiu' => 'nhieu',
+        'dc' => 'duoc', 'dk' => 'duoc', 'z' => 'vay', 'v' => 'vay', 'zay' => 'vay', 'dzay' => 'vay',
+        'mn' => 'moi nguoi', 'ntn' => 'nhu the nao', 'sp' => 'san pham', 'sdt' => 'so dien thoai',
+        'mik' => 'minh', 'mk' => 'minh', 'mjk' => 'minh', 'mjnh' => 'minh', 't' => 'toi', 'e' => 'em',
+        'cx' => 'cung', 'cg' => 'cung', 'vs' => 'voi', 'ms' => 'moi', 'trc' => 'truoc', 'bt' => 'biet', 'r' => 'roi',
+        'tks' => 'cam on', 'thks' => 'cam on', 'ib' => 'nhan tin', 'ad' => 'shop', 'oke' => 'ok', 'okie' => 'ok',
+    ];
+
+    /** Đơn vị tiền / tuổi: đứng ngay sau số thì không coi là teencode ("500 k" = 500 nghìn). */
+    private const UNITS = ['k', 'tr', 'trieu', 'nghin', 'ngan', 'cu', 'd', 'dong', 'vnd', 'tuoi'];
+
+    /** Câu đã chuẩn hoá. Chỉ đổi khi sửa lỗi gõ (replaceWord). */
+    public string $text;
 
     private string $rest;
 
@@ -39,8 +57,68 @@ class ChatMessage
         // Giữ chữ, số và dấu ngăn cách số (800.000, 1,5); còn lại thành khoảng trắng.
         $text = preg_replace('/[^a-z0-9.,]+/', ' ', $text);
         $text = preg_replace('/(?<!\d)[.,]|[.,](?!\d)/', ' ', $text);
-        $this->text = trim(preg_replace('/\s+/', ' ', $text));
+        $this->text = self::expandTeencode(trim(preg_replace('/\s+/', ' ', $text)));
         $this->rest = " {$this->text} ";
+    }
+
+    /**
+     * Các từ của câu (đã chuẩn hoá).
+     *
+     * @return list<string>
+     */
+    public function words(): array
+    {
+        return array_values(array_filter(explode(' ', $this->text), fn (string $word) => $word !== ''));
+    }
+
+    /**
+     * Thay một từ bằng từ khác (sửa lỗi gõ: "gundum" → "gundam").
+     */
+    public function replaceWord(string $from, string $to): void
+    {
+        $pattern = '/\b'.preg_quote($from, '/').'\b/';
+        $this->text = preg_replace($pattern, $to, $this->text);
+        $this->rest = preg_replace($pattern, $to, $this->rest);
+    }
+
+    /**
+     * Cả câu chỉ là một con số ("6", "500") — câu trả lời ngắn cho câu bot vừa hỏi.
+     */
+    public function bareNumber(): ?int
+    {
+        return preg_match('/^\d{1,7}$/', $this->text) ? (int) $this->text : null;
+    }
+
+    /**
+     * Vị trí sản phẩm khách nhắc tới trong danh sách vừa hiện:
+     * "cái thứ 2" → [2], "cái 1 và cái 3" → [1, 3], "cái cuối" → [-1].
+     *
+     * @return list<int>
+     */
+    public function positions(): array
+    {
+        $patterns = [
+            '/\b(?:cai|mon|so|mau|bo|san pham|thang)\s*(?:thu\s*)?([1-9])\b/' => null,
+            // "thứ hai", "cuối" đứng một mình có thể là ngày/tuần → bắt buộc có "cái/món…" phía trước.
+            '/\b(?:(?:cai|mon|mau|bo)\s+)?dau tien\b|\b(?:cai|mon|mau|bo)\s+(?:dau|thu nhat)\b/' => 1,
+            '/\b(?:cai|mon|mau|bo)\s+thu hai\b/' => 2,
+            '/\b(?:cai|mon|mau|bo)\s+thu ba\b/' => 3,
+            '/\b(?:cai|mon|mau|bo)\s+thu tu\b/' => 4,
+            '/\b(?:cai|mon|mau|bo)\s+cuoi(?: cung)?\b/' => -1,
+        ];
+
+        $found = [];
+        foreach ($patterns as $pattern => $position) {
+            if (preg_match_all($pattern, $this->rest, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+                foreach ($matches as $match) {
+                    $found[$match[0][1]] = $position ?? (int) $match[1][0];
+                }
+                $this->rest = preg_replace($pattern, ' ', $this->rest);
+            }
+        }
+        ksort($found);
+
+        return array_values($found);
     }
 
     /**
@@ -153,6 +231,23 @@ class ChatMessage
 
     /** @var array<int, string> */
     private array $lastMatch = [];
+
+    /**
+     * "co gundam ko" → "co gundam khong". "k" đứng sau số ("500 k") giữ nguyên vì là "nghìn".
+     */
+    private static function expandTeencode(string $text): string
+    {
+        $words = explode(' ', $text);
+        foreach ($words as $i => $word) {
+            $afterNumber = $i > 0 && ctype_digit(str_replace(['.', ','], '', $words[$i - 1]));
+            if ($afterNumber && in_array($word, self::UNITS, true)) {
+                continue;
+            }
+            $words[$i] = $word === 'k' ? 'khong' : (self::TEENCODE[$word] ?? $word);
+        }
+
+        return implode(' ', $words);
+    }
 
     /**
      * Khớp regex trên phần câu chưa dùng; khớp thì cắt đoạn đó ra.

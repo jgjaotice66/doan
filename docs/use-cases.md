@@ -30,7 +30,7 @@ flowchart LR
         UC11([Quản lý danh sách yêu thích])
         UC12([Cập nhật hồ sơ, đổi mật khẩu])
         UC13([Đổi giao diện sáng / tối, gọi hotline])
-        UC14([Hỏi chatbot: tìm hàng, tra đơn, chính sách])
+        UC14([Hỏi chatbot: tìm hàng, hỏi về sản phẩm, tư vấn quà, tra đơn, chính sách])
     end
 
     subgraph Admin["Trang quản trị /admin"]
@@ -146,12 +146,16 @@ flowchart LR
 ### UC14 – Hỏi chatbot
 
 - **Tác nhân:** khách vãng lai, khách hàng (tra đơn cần đăng nhập).
-- **Kích hoạt:** bấm nút chat (góc dưới bên phải), gõ câu hỏi tự do hoặc bấm câu gợi ý.
+- **Kích hoạt:** bấm nút chat (góc dưới bên phải), gõ câu hỏi tự do (không dấu, viết tắt, sai chính tả nhẹ đều được) hoặc bấm câu gợi ý. Mở chat ở trang chi tiết sản phẩm thì gợi ý sẵn câu hỏi về chính sản phẩm đó.
 - **Cách bot hiểu câu** (`ChatbotService`, không dùng AI, không tốn phí):
-  1. Bỏ dấu, chữ thường rồi so khớp từ khoá theo thứ tự ưu tiên: đơn hàng → đổi trả → thanh toán → phí ship → hotline.
-  2. Không khớp thì coi là tìm sản phẩm. Bot tách từ câu: khoảng giá ("dưới 800k", "từ 1 đến 2 triệu", "1tr5", "tầm 500k"), độ tuổi ("bé 6 tuổi" → sản phẩm từ 6 tuổi trở xuống), danh mục, thương hiệu, cách sắp xếp ("rẻ nhất", "bán chạy"). Phần chữ còn lại dùng để tìm theo tên.
-  3. Từ khoá không khớp tên nào thì nới dần (bỏ danh mục, rồi bỏ từ khoá) và nói rõ là đã nới.
-  4. Vẫn không hiểu thì xin lỗi, gợi ý câu hỏi và đưa số hotline. Bot không bịa câu trả lời.
-- **Kết quả:** tối đa 4 thẻ sản phẩm kèm link "Xem tất cả" sang trang danh sách đã lọc sẵn; hoặc 3 đơn gần nhất / đơn theo mã (chỉ đơn của chính khách); hoặc nội dung chính sách lấy từ cấu hình (`RETURN_DAYS`, `SHIPPING_FEE`, hotline ở Cài đặt).
-- **Câu nối tiếp:** "còn cái nào rẻ hơn / xịn hơn không?" dùng lại bộ lọc của lần trước (`context`).
+  1. Bỏ dấu, chữ thường, đổi teencode ("ko", "bn", "j"…) thành từ đầy đủ; sửa lỗi gõ theo từ vựng của shop ("gundum" → Gundam) và nói rõ đã sửa.
+  2. Đơn hàng / đổi trả / thanh toán / phí ship / hotline → trả lời từ dữ liệu thật.
+  3. Hỏi về **một sản phẩm cụ thể** ("cái thứ 2 giá bao nhiêu?", "nó hợp bé mấy tuổi?", "RX-78 còn hàng không?", hoặc "còn hàng không?" khi đang mở trang sản phẩm) → chỉ trả lời đúng phần được hỏi. Bot cũng so sánh 2 món, tìm món tương tự, và gợi ý món rẻ hơn khi khách chê "đắt quá".
+  4. Hỏi quà / đồ chơi cho bé → bot **hỏi lại từng bước**: tuổi → bé trai hay gái → bé thích loại nào → ngân sách, có nút chọn nhanh và "Sao cũng được". Bot đọc lại điều đã biết và chỉ hỏi bước còn thiếu ("đồ chơi cho bé 6 tuổi" → hỏi luôn trai hay gái; sau đó "bé gái thì sao?" vẫn nhớ 6 tuổi). Biết bé trai / gái thì xếp các loại bé hay thích lên đầu, không loại bớt sản phẩm.
+  5. Còn lại là tìm sản phẩm: tách khoảng giá ("dưới 800k", "từ 1 đến 2 triệu", "1tr5", "tầm 500k"), độ tuổi, danh mục, thương hiệu, sắp xếp, "đang giảm giá"; phần chữ còn lại tìm theo tên. Không khớp thì nới dần và nói rõ.
+  6. Vẫn không hiểu thì xin lỗi, gợi ý câu hỏi và đưa số hotline. Bot không bịa câu trả lời.
+- **Kết quả:** tối đa 4 thẻ sản phẩm, mỗi thẻ có dòng lý do gợi ý ("Giảm 20%", "Chỉ còn 2 cái", "Hợp bé từ 6 tuổi"…), kèm link "Xem tất cả" sang trang danh sách đã lọc; hoặc câu trả lời về một sản phẩm / bảng so sánh; hoặc 3 đơn gần nhất / đơn theo mã (chỉ đơn của chính khách); hoặc chính sách lấy từ cấu hình (`RETURN_DAYS`, `SHIPPING_FEE`, hotline ở Cài đặt).
+- **Nhớ ngữ cảnh:** "Gundam dưới 1tr" → "còn của Bandai không?" → "cái thứ 2 thì sao?" → "xem mẫu khác" → "còn cái nào rẻ hơn không?": bot cộng dồn bộ lọc, nhớ danh sách vừa hiện và món đang bàn (`context`).
+- **Việc với tài khoản (cần đăng nhập):** "giỏ hàng của tôi" (món, số lượng, tổng tiền, nút thanh toán), "yêu thích của tôi" (nhắc món đang giảm giá), "gợi ý cho tôi" (theo đơn đã mua và yêu thích), "huỷ đơn được không" (quy tắc + các đơn còn huỷ được; khách tự bấm huỷ ở trang đơn). Câu hỏi thường gặp: cách đặt hàng, hàng chính hãng, đổi mật khẩu / thông tin tài khoản.
+- **Thao tác ngay trong chat:** thêm sản phẩm vào giỏ từ thẻ sản phẩm; thẻ đơn có thanh tiến trình; tin có giờ gửi; chào theo tên; bong bóng mời chat sau 8 giây (mỗi phiên một lần).
 - **Ràng buộc:** tối đa 20 tin mỗi phút; lịch sử chat chỉ giữ trong phiên trình duyệt và xoá khi đổi tài khoản.

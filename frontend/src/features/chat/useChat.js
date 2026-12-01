@@ -6,22 +6,28 @@ import { useAuthStore } from '../../stores/authStore'
 const STORAGE_KEY = 'chat'
 const MAX_MESSAGES = 60
 
-export const WELCOME = {
+/** Tin chào đầu tiên; đã đăng nhập thì gọi theo tên như chatbot các sàn. */
+export const welcome = (name) => ({
   id: 'welcome',
   from: 'bot',
-  text: 'Chào bạn! Mình là trợ lý của Toy Store. Bạn cứ gõ tự nhiên, ví dụ “Gundam dưới 1 triệu” hay “đơn hàng của tôi” nhé.',
-  suggestions: ['Gundam dưới 1 triệu', 'Quà cho bé 6 tuổi', 'Đơn hàng của tôi', 'Chính sách đổi trả'],
-}
+  at: Date.now(),
+  text: `Chào ${name ?? 'bạn'}! Mình là trợ lý của Toy Store. Bạn cứ gõ tự nhiên (không dấu, viết tắt cũng được): tìm đồ chơi, tư vấn quà, hỏi giá / còn hàng của một món, so sánh, xem giỏ hàng, tra đơn hàng…`,
+  suggestions: name
+    ? ['Gợi ý cho tôi', 'Giỏ hàng của tôi', 'Đơn hàng của tôi', 'Tư vấn quà cho bé', 'Đang giảm giá']
+    : ['Tư vấn quà cho bé', 'Gundam dưới 1 triệu', 'Đang giảm giá', 'Cách đặt hàng', 'Chính sách đổi trả'],
+})
+
+const fresh = (owner, name) => ({ owner, messages: [welcome(name)], context: null })
 
 /** Lịch sử chat giữ trong phiên trình duyệt (đóng tab là mất); đổi tài khoản thì bắt đầu lại. */
-function load(owner) {
+function load(owner, name) {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY))
     if (saved?.owner === owner && Array.isArray(saved.messages)) return saved
   } catch {
     // sessionStorage bị chặn hoặc dữ liệu hỏng → bắt đầu mới
   }
-  return { owner, messages: [WELCOME], context: null }
+  return fresh(owner, name)
 }
 
 function save(state) {
@@ -36,16 +42,18 @@ let nextId = Date.now()
 const newId = () => String(nextId++)
 
 /**
- * Trạng thái cuộc trò chuyện với chatbot: danh sách tin, gửi tin, thử lại khi lỗi.
+ * Trạng thái cuộc trò chuyện với chatbot: danh sách tin (kèm giờ gửi), gửi tin, thử lại khi lỗi.
+ * product = slug sản phẩm đang mở (nếu đang ở trang chi tiết) — gửi kèm để bot hiểu "cái này".
  */
-export function useChat() {
+export function useChat(product = null) {
   const owner = useAuthStore((s) => s.user?.id ?? null)
-  const [state, setState] = useState(() => load(owner))
+  const name = useAuthStore((s) => s.user?.name ?? null)
+  const [state, setState] = useState(() => load(owner, name))
   const lastFailed = useRef(null)
 
-  // Đăng nhập / đăng xuất giữa chừng → không để lộ đơn hàng của tài khoản trước.
+  // Đăng nhập / đăng xuất giữa chừng → không để lộ đơn hàng, giỏ hàng của tài khoản trước.
   if (state.owner !== owner) {
-    setState({ owner, messages: [WELCOME], context: null })
+    setState(fresh(owner, name))
   }
 
   useEffect(() => save(state), [state])
@@ -60,17 +68,19 @@ export function useChat() {
       lastFailed.current = null
       setState((s) => ({
         ...s,
-        messages: [...s.messages.filter((m) => m.from !== 'error'), { id: newId(), from: 'user', text: message }].slice(-MAX_MESSAGES),
+        messages: [...s.messages.filter((m) => m.from !== 'error'), { id: newId(), from: 'user', at: Date.now(), text: message }].slice(
+          -MAX_MESSAGES,
+        ),
       }))
 
       mutation.mutate(
-        { message, context: state.context },
+        { message, context: state.context, product },
         {
           onSuccess: (reply) =>
             setState((s) => ({
               ...s,
               context: reply.context ?? null,
-              messages: [...s.messages, { id: newId(), from: 'bot', ...reply }].slice(-MAX_MESSAGES),
+              messages: [...s.messages, { id: newId(), from: 'bot', at: Date.now(), ...reply }].slice(-MAX_MESSAGES),
             })),
           onError: (error) => {
             lastFailed.current = message
@@ -83,7 +93,7 @@ export function useChat() {
         },
       )
     },
-    [mutation, state.context],
+    [mutation, state.context, product],
   )
 
   /** Gửi lại tin vừa lỗi (bỏ bong bóng tin của khách cũ để không bị lặp). */
@@ -100,8 +110,8 @@ export function useChat() {
 
   const reset = useCallback(() => {
     lastFailed.current = null
-    setState({ owner, messages: [WELCOME], context: null })
-  }, [owner])
+    setState(fresh(owner, name))
+  }, [owner, name])
 
   return { messages: state.messages, send, retry, reset, pending: mutation.isPending }
 }

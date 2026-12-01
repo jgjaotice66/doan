@@ -71,3 +71,5 @@ Thiết kế tổng thể: [../spec.md](../spec.md)
 - [x] [50](50-product-description-rich.md) *(task phụ)* Mô tả sản phẩm có ảnh, thu gọn "Xem thêm" (+test) — 28, 29, 34
 - [x] [51](51-admin-stock-alerts.md) *(task phụ)* Cảnh báo hết / sắp hết hàng ở trang Sản phẩm admin (+test) — 29, 45
 - [x] [52](52-report-docs-update.md) *(task phụ)* Bổ sung tài liệu báo cáo (`docs/ui.md`, `docs/testing.md`) — 41, 46–51
+- [x] [53](53-chatbot-smarter.md) *(task phụ)* Chatbot thông minh hơn: sửa lỗi gõ / teencode, hỏi về 1 sản phẩm, so sánh, nhớ ngữ cảnh, tư vấn quà từng bước (+test) — 17, 49
+- [x] [54](54-chatbot-like-marketplaces.md) *(task phụ)* Logo lớn hơn + chatbot giống các sàn: giỏ hàng, yêu thích, gợi ý riêng, huỷ đơn, câu hỏi thường gặp, thêm vào giỏ trong chat, lời mời chat (+test) — 18, 19, 21, 53

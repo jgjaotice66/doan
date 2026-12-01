@@ -15,7 +15,12 @@ class ChatController extends Controller
     public function __invoke(ChatRequest $request, ChatbotService $chatbot): JsonResponse
     {
         return response()->json([
-            'data' => $chatbot->reply($request->validated('message'), $request->chatContext(), $request->user('sanctum')),
+            'data' => $chatbot->reply(
+                $request->validated('message'),
+                $request->chatContext(),
+                $request->user('sanctum'),
+                $request->validated('product'),
+            ),
         ]);
     }
 }

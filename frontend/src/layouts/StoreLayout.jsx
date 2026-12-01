@@ -291,7 +291,7 @@ export default function StoreLayout() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
           <div className="flex items-center gap-1">
             <MobileMenu />
-            <Link to="/" className="font-display text-xl font-bold tracking-wide text-primary">
+            <Link to="/" aria-label="Toy Store – về trang chủ" className="font-display text-2xl leading-none font-bold tracking-wide text-primary sm:text-3xl">
               TOY<span className="text-fg">STORE</span>
             </Link>
           </div>
