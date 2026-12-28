@@ -287,12 +287,8 @@ class CatalogSeeder extends Seeder
             ...self::package($name),
         ]);
 
-        $imageCount = ($index % 3) + 1;
-        for ($i = 0; $i < $imageCount; $i++) {
-            $product->images()->create([
-                'path' => 'https://placehold.co/800x800/1a1a2e/e94560?text='.urlencode(Str::limit($name, 18, '')).'+'.($i + 1),
-                'sort_order' => $i,
-            ]);
+        foreach (self::photos($product->slug) ?: ['https://placehold.co/800x800/1a1a2e/e94560?text='.urlencode(Str::limit($name, 18, ''))] as $i => $path) {
+            $product->images()->create(['path' => $path, 'sort_order' => $i]);
         }
 
         if ($product->stock > 0) {
@@ -303,6 +299,19 @@ class CatalogSeeder extends Seeder
                 'note' => 'Nhập kho ban đầu',
             ]);
         }
+    }
+
+    /**
+     * Link ảnh thật của sản phẩm (data/product-images.json), không lưu file ảnh trong dự án.
+     *
+     * @return list<string> rỗng = chưa có ảnh
+     */
+    public static function photos(string $slug): array
+    {
+        static $photos = null;
+        $photos ??= json_decode(file_get_contents(__DIR__.'/data/product-images.json'), true, flags: JSON_THROW_ON_ERROR);
+
+        return $photos[$slug] ?? [];
     }
 
     /**

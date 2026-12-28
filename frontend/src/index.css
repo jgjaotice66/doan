@@ -40,6 +40,8 @@
 
   /* Trạng thái */
   --color-success: #34d399;
+  /* Nền ảnh sản phẩm: luôn trắng ở cả hai chế độ vì ảnh của hãng thường chụp nền trắng. */
+  --color-photo: #ffffff;
   --color-warning: #fb923c;
   --color-danger: #f87171;
   --color-danger-strong: #dc2626;

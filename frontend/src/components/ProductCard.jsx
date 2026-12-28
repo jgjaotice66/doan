@@ -31,7 +31,7 @@ export default function ProductCard({ product, wishlisted = false, onToggleWishl
               width="400"
               height="400"
               className={cn(
-                'size-full object-cover transition-transform duration-300 ease-out-soft group-hover:scale-105',
+                'size-full bg-photo object-contain transition-transform duration-300 ease-out-soft group-hover:scale-105',
                 soldOut && 'opacity-50 grayscale',
               )}
             />
@@ -44,7 +44,7 @@ export default function ProductCard({ product, wishlisted = false, onToggleWishl
                 loading="lazy"
                 width="400"
                 height="400"
-                className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 ease-out-soft group-hover:opacity-100"
+                className="absolute inset-0 size-full bg-photo object-contain opacity-0 transition-opacity duration-300 ease-out-soft group-hover:opacity-100"
               />
             )}
           </>

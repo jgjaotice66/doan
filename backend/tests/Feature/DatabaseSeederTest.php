@@ -67,6 +67,16 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(1, User::all()->filter->isCodBlocked()->count());
     }
 
+    public function test_seeded_products_use_real_photos(): void
+    {
+        Product::with('images')->each(function (Product $product) {
+            foreach ($product->images as $image) {
+                $this->assertStringStartsWith('http', $image->path);
+                $this->assertStringNotContainsString('placehold.co', $image->path, $product->name);
+            }
+        });
+    }
+
     public function test_seeded_content_is_ready_for_demo(): void
     {
         Product::with('images')->each(function (Product $product) {

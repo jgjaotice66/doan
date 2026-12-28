@@ -39,7 +39,7 @@ export default function ProductGallery({ images = [], name }) {
           alt={count > 1 ? `${name} – ảnh ${index + 1}` : name}
           width="800"
           height="800"
-          className="size-full object-cover"
+          className="size-full bg-photo object-contain"
         />
         {count > 1 && (
           <>
@@ -67,7 +67,7 @@ export default function ProductGallery({ images = [], name }) {
                   i === index ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100',
                 )}
               >
-                <img src={image.url} alt="" loading="lazy" width="160" height="160" className="size-full object-cover" />
+                <img src={image.url} alt="" loading="lazy" width="160" height="160" className="size-full bg-photo object-contain" />
               </button>
             </li>
           ))}
