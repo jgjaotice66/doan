@@ -1,6 +1,6 @@
 import { Receipt } from '@phosphor-icons/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Flex, Switch, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Flex, Popconfirm, Switch, Tag, Tooltip, Typography } from 'antd'
 import { useNavigate } from 'react-router'
 import { getErrorMessage } from '../../api/client'
 import { adminUsersApi } from '../../api/admin/users'
@@ -24,6 +24,45 @@ const SORT_OPTIONS = [
   { value: 'top_spent', label: 'Chi tiêu nhiều nhất' },
   { value: 'most_orders', label: 'Nhiều đơn nhất' },
 ]
+
+/** Số đơn COD bị bom; đang bị khoá COD thì có nút mở lại. */
+function FailedDeliveriesCell({ user }) {
+  const { message } = App.useApp()
+  const queryClient = useQueryClient()
+
+  const unlock = useMutation({
+    mutationFn: () => adminUsersApi.unlockCod(user.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: usersKey })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] })
+      message.success(`${user.name} đặt COD lại được`)
+    },
+    onError: (error) => message.error(getErrorMessage(error, 'Không mở lại được COD')),
+  })
+
+  if (!user.failed_deliveries) return <Typography.Text type="secondary">0</Typography.Text>
+
+  return (
+    <Flex vertical align="flex-start" gap={4}>
+      <Tag color={user.cod_blocked ? 'red' : 'orange'} style={{ marginInlineEnd: 0 }}>
+        {user.failed_deliveries} đơn
+      </Tag>
+      {user.cod_blocked && (
+        <Popconfirm
+          title={`Cho ${user.name} đặt COD lại?`}
+          description="Các lần bom trước không tính nữa; bom tiếp đủ số lần thì khoá lại."
+          okText="Mở COD"
+          cancelText="Không"
+          onConfirm={() => unlock.mutateAsync().catch(() => {})}
+        >
+          <Button size="small" loading={unlock.isPending}>
+            Mở COD
+          </Button>
+        </Popconfirm>
+      )}
+    </Flex>
+  )
+}
 
 /** Công tắc Hoạt động / Khoá. Khoá có hỏi lại vì người đó bị đăng xuất ngay. */
 function ActiveSwitch({ user }) {
@@ -99,6 +138,7 @@ export default function UsersPage() {
       align: 'right',
       render: (value) => <Typography.Text strong={value > 0}>{formatVND(value)}</Typography.Text>,
     },
+    { title: 'Bom hàng', dataIndex: 'failed_deliveries', render: (_, user) => <FailedDeliveriesCell user={user} /> },
     { title: 'Trạng thái', dataIndex: 'is_active', render: (_, user) => <ActiveSwitch user={user} /> },
     {
       title: '',

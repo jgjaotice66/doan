@@ -15,6 +15,7 @@ use App\Models\Product;
 use App\Models\ReturnRequest;
 use App\Models\User;
 use App\Services\DashboardService;
+use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,16 @@ class DatabaseSeederTest extends TestCase
         $this->assertGreaterThan(0, Product::lowStock()->where('stock', '>', 0)->count());
         $this->assertGreaterThan(0, Product::where('stock', 0)->count());
         $this->assertSame(6, Product::distinct()->count('min_age'));
+
+        // Mọi slug khai trong GENDERS phải khớp sản phẩm thật (gõ sai slug thì món đó lặng lẽ thành "cả hai").
+        foreach (CatalogSeeder::GENDERS as $gender => $slugs) {
+            $this->assertSame(count($slugs), Product::where('gender', $gender)->count(), $gender);
+        }
+        $this->assertGreaterThan(0, Product::where('gender', 'unisex')->count());
+        // Mọi sản phẩm mẫu đều có cân nặng riêng (không rơi về mặc định) và có cả đơn được freeship.
+        $this->assertEqualsCanonicalizing(array_keys(CatalogSeeder::PACKAGES), Product::pluck('name')->all());
+        $this->assertGreaterThan(0, Order::where('shipping_discount', '>', 0)->count());
+        $this->assertSame(1, User::all()->filter->isCodBlocked()->count());
     }
 
     public function test_seeded_content_is_ready_for_demo(): void

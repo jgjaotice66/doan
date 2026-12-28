@@ -41,3 +41,12 @@ export function formatHotline(number) {
     ? `${number.slice(0, 4)} ${number.slice(4, 7)} ${number.slice(7)}`
     : `${number.slice(0, 3)} ${number.slice(3, 7)} ${number.slice(7)}`
 }
+
+const kgFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
+
+/** Gram → kg dễ đọc: 5852 → "5,85 kg" */
+export const formatWeight = (grams) => `${kgFormatter.format(grams / 1000)} kg`
+
+/** Cặp formatter / parser cho InputNumber nhập tiền: 1250000 ↔ "1.250.000" */
+export const moneyFormatter = (value) => (value == null || value === '' ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.'))
+export const moneyParser = (value) => (value ? value.replace(/\D/g, '') : '')

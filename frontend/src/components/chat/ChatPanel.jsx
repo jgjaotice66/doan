@@ -92,7 +92,7 @@ const ORDER_STEPS = [
 
 function OrderProgress({ status }) {
   const current = ORDER_STEPS.findIndex(([value]) => value === status)
-  if (current === -1) return null // đơn huỷ: chỉ hiện nhãn trạng thái
+  if (current === -1) return null // đơn huỷ / giao thất bại: chỉ hiện nhãn trạng thái
 
   return (
     <ol className="mt-2.5 grid grid-cols-4 gap-1" aria-label={`Tiến trình đơn: bước ${current + 1} trên ${ORDER_STEPS.length}`}>

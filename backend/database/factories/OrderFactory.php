@@ -20,7 +20,7 @@ class OrderFactory extends Factory
     public function definition(): array
     {
         $subtotal = fake()->numberBetween(10, 300) * 10000;
-        $shippingFee = (int) config('shop.shipping_fee');
+        $shippingFee = 30000;
 
         return [
             'code' => 'TS'.fake()->unique()->numerify('########'),

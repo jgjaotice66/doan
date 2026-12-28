@@ -23,9 +23,11 @@ class CartResource extends JsonResource
             'items' => CartItemResource::collection($cart['items']),
             'count' => $cart['count'],
             'subtotal' => $cart['subtotal'],
-            'shipping_fee' => $cart['shipping_fee'],
-            'total' => $cart['total'],
             'has_unavailable' => $cart['has_unavailable'],
+            'cod_allowed' => $cart['cod_allowed'],
+            // Gram, dùng để tính phí ship.
+            'shipping_weight' => $cart['shipping_weight'],
+            'free_shipping' => $cart['free_shipping'],
         ];
     }
 }

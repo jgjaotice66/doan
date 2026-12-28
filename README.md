@@ -13,7 +13,7 @@
 |---|---|
 | Backend | Laravel 13 (PHP 8.3), REST API `/api/v1`, Sanctum (token), MySQL |
 | Frontend | React 19 + Vite, React Router, TanStack Query, Zustand, Tailwind CSS 4 (cửa hàng), Ant Design 6 (trang quản trị) |
-| Kiểm thử | PHPUnit (417 trường hợp feature test), ESLint, Playwright (kịch bản giao diện) |
+| Kiểm thử | PHPUnit (461 trường hợp feature test), ESLint, Playwright (kịch bản giao diện) |
 
 ## Tài liệu
 
@@ -128,7 +128,11 @@ Truy cập **http://localhost:5173**. Trang quản trị ở **http://localhost:
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `FRONTEND_URL` | `http://localhost:5173` | Địa chỉ frontend, dùng cho CORS |
-| `SHIPPING_FEE` | `30000` | Phí vận chuyển cố định mỗi đơn (VND) |
+| `SHOP_PROVINCE` | `hcm` | Tỉnh/thành của cửa hàng (mã trong `backend/config/provinces.php`) để xét khách ở gần hay xa |
+| `SHIPPING_FEE_SAME_PROVINCE`, `SHIPPING_FEE_SAME_REGION`, `SHIPPING_FEE_OTHER_REGION` | `20000`, `30000`, `45000` | Phí ship cùng tỉnh / cùng miền / khác miền (VND). Giá trị lưu ở Admin → Cài đặt được ưu tiên hơn |
+| `SHIPPING_EXTRA_SAME_PROVINCE`, `SHIPPING_EXTRA_SAME_REGION`, `SHIPPING_EXTRA_OTHER_REGION` | `5000`, `7000`, `10000` | Phí cộng thêm cho mỗi kg sau kg đầu (VND) |
+| `FREE_SHIPPING_FROM`, `FREE_SHIPPING_MAX` | `2000000`, `50000` | Freeship cho đơn từ mức này, giảm tối đa bao nhiêu (VND). Để trống = tắt / không giới hạn. Sửa được ở Admin → Cài đặt |
+| `COD_MAX_FAILED` | `2` | Khách bom từ chừng này đơn COD thì chỉ được đặt bằng chuyển khoản |
 | `LOW_STOCK_THRESHOLD` | `5` | Ngưỡng sắp hết hàng chung. Ngưỡng lưu ở Admin → Cài đặt được ưu tiên hơn; sản phẩm và danh mục có thể đặt ngưỡng riêng (ưu tiên: sản phẩm → danh mục → danh mục cha → chung) |
 | `SHOP_TIMEZONE` | `Asia/Ho_Chi_Minh` | Múi giờ tính "hôm nay", "tháng này" trên dashboard |
 | `RETURN_DAYS` | `10` | Số ngày sau khi đơn hoàn thành mà khách còn được yêu cầu trả hàng |

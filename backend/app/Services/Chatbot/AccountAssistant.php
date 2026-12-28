@@ -68,9 +68,7 @@ class AccountAssistant
             return $card;
         })->values()->all();
 
-        $text = "Giỏ của bạn có {$summary['count']} sản phẩm, tạm tính ".Reply::money($summary['subtotal'])
-            .($summary['shipping_fee'] > 0 ? ' + phí ship '.Reply::money($summary['shipping_fee']) : '')
-            .' = '.Reply::money($summary['total']).'.';
+        $text = "Giỏ của bạn có {$summary['count']} sản phẩm, tạm tính ".Reply::money($summary['subtotal']).' (chưa gồm phí ship, tính theo tỉnh/thành nhận hàng).';
         if ($items->count() > count($cards)) {
             $text .= ' Mình hiện '.count($cards).' món đầu, còn lại xem trong trang giỏ hàng.';
         }

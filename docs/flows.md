@@ -78,19 +78,49 @@ stateDiagram-v2
     confirmed --> shipping: Admin bắt đầu giao
     confirmed --> cancelled: Admin huỷ
     shipping --> completed: Admin xác nhận đã giao (ghi completed_at)
+    shipping --> delivery_failed: Khách không nhận (ghi lý do)
+    delivery_failed --> shipping: Giao lại (tối đa 3 lần)
+    delivery_failed --> cancelled: Hàng đã về kho
     cancelled --> [*]: Hoàn kho (reason = cancel)
     completed --> [*]
 
     pending: Chờ xác nhận
     confirmed: Đã xác nhận
     shipping: Đang giao
+    delivery_failed: Giao thất bại
     completed: Hoàn thành
     cancelled: Đã huỷ
 ```
 
 - Quy tắc nằm ở `OrderStatus::allowedNext()`. Mọi chuyển trạng thái khác đều bị từ chối (422).
-- Đơn **Đang giao** không huỷ được.
+- Đơn **Đang giao** không huỷ thẳng được: phải báo **Giao thất bại** trước, khi hàng về tới kho mới huỷ.
 - Khách chỉ huỷ được đơn **Chờ xác nhận** chưa thanh toán. Đơn đã thanh toán phải để cửa hàng huỷ, để không quên hoàn tiền.
+
+### Giao không thành công ("bom hàng")
+
+| Bước | Hệ thống làm gì |
+|---|---|
+| Shipper báo không giao được → admin bấm **Giao thất bại**, chọn lý do | Đơn sang `delivery_failed`, lưu lý do, ghi chú và thời điểm. **Kho chưa cộng lại** vì hàng còn ở shipper |
+| Hẹn được khách → **Giao lại** | Đơn về **Đang giao**, `delivery_attempts` tăng 1. Đủ 3 lần thì không giao lại được nữa |
+| Shipper trả hàng → **Hàng đã về kho** | Đơn **Đã huỷ**, cộng lại kho. Khách đã chuyển khoản thì đơn hiện **Cần hoàn tiền** |
+
+**Khoá COD:** đơn COD kết thúc bằng hàng về kho với lý do *Khách từ chối nhận* hoặc *Không liên lạc được* tính là một lần bom. Đủ `COD_MAX_FAILED` lần (mặc định 2) thì khách chỉ đặt được bằng chuyển khoản. Sai địa chỉ, khách hẹn ngày khác, hoặc giao lại thành công đều không tính. Admin thấy số lần bom ở trang Người dùng và trong đơn, mở lại COD được; từ mốc đó đếm lại từ đầu (`users.cod_unlocked_at`).
+
+### Phí vận chuyển theo vùng và cân nặng
+
+Khách chọn tỉnh/thành lúc thanh toán, hệ thống so với tỉnh/thành của cửa hàng:
+
+| Mức | Khi nào | 1kg đầu | Mỗi kg thêm |
+|---|---|---|---|
+| Cùng tỉnh/thành | Nơi nhận trùng tỉnh của cửa hàng | 20.000 ₫ | 5.000 ₫ |
+| Cùng miền | Khác tỉnh, cùng Bắc / Trung / Nam | 30.000 ₫ | 7.000 ₫ |
+| Khác miền | Còn lại | 45.000 ₫ | 10.000 ₫ |
+
+- **Cân nặng:** mỗi sản phẩm tính theo số lớn hơn giữa cân thật và cân quy đổi (dài × rộng × cao cm / 5000), nhân số lượng rồi cộng cả đơn. Phí vùng gồm 1kg đầu; phần vượt làm tròn lên từng kg và nhân với giá mỗi kg thêm của vùng.
+- **Freeship:** tiền hàng đạt mức admin đặt thì trừ phí ship, tối đa bằng mức trần; phần vượt trần khách trả. Đơn lưu cả phí khách trả (`shipping_fee`) và số đã giảm (`shipping_discount`).
+- Phí do server tính lại lúc đặt (`App\Support\Shipping`), không tin số từ trình duyệt, và được lưu vào đơn: đổi bảng giá không ảnh hưởng đơn cũ.
+- Tỉnh của cửa hàng, các mức phí và freeship sửa ở Admin → Cài đặt. Danh sách 34 tỉnh/thành ở `config/provinces.php`.
+- Giới hạn đã biết: chia theo miền nên hai tỉnh giáp ranh khác miền (VD: Đồng Nai – Lâm Đồng) vẫn tính là xa. Muốn chính xác theo km thì phải nối API hãng vận chuyển.
 
 ## 4. Trạng thái thanh toán
 
@@ -282,13 +312,13 @@ Các bước theo thứ tự: **tuổi → bé trai hay gái → bé thích lo�
 - Đã biết tuổi thì mỗi câu hỏi đều kèm vài món phù hợp, câu hỏi chỉ để lọc kỹ hơn. Phụ kiện không được gợi ý làm quà khi khách chưa chọn loại.
 - Ngân sách không có món nào → bot nói rõ và đưa mấy món rẻ nhất còn lại thay vì dừng.
 
-**Bé trai / gái:** shop không phân loại sản phẩm theo giới tính. Biết là bé trai hay gái thì bot **xếp các loại bé hay thích lên đầu** (bé trai: Gundam, Mô hình xe, LEGO; bé gái: LEGO, Funko Pop, Anime Figure), đổi thứ tự nút gợi ý sở thích và gọi đúng "bé trai / bé gái" trong câu, **không loại bớt sản phẩm**.
+**Bé trai / gái:** mỗi sản phẩm có trường `gender` (bé trai / bé gái / cả hai). Biết là bé trai hay gái thì bot bỏ các món dành riêng cho bé kia, **xếp các loại bé hay thích lên đầu** (bé trai: Gundam, Mô hình xe, LEGO; bé gái: LEGO, Funko Pop, Anime Figure), đổi thứ tự nút gợi ý sở thích và gọi đúng "bé trai / bé gái" trong câu. Khách đã nêu loại hoặc tên cụ thể (bé gái thích Gundam) thì theo ý khách, không lọc theo giới tính.
 
 ### Giống chatbot các sàn: tài khoản, câu hỏi thường gặp, thao tác ngay trong chat
 
 | Khách hỏi | Bot làm | Ghi chú |
 |---|---|---|
-| "giỏ hàng của tôi" | Liệt kê món trong giỏ (số lượng trên dòng lý do), tạm tính + phí ship = tổng; báo món hết hàng / ngừng bán; nút "Thanh toán ngay" (hoặc "Mở giỏ hàng" khi có món không mua được) | Dùng `CartService::summary` — cùng cách tính với trang giỏ hàng |
+| "giỏ hàng của tôi" | Liệt kê món trong giỏ (số lượng trên dòng lý do), tạm tính (chưa gồm phí ship); báo món hết hàng / ngừng bán; nút "Thanh toán ngay" (hoặc "Mở giỏ hàng" khi có món không mua được) | Dùng `CartService::summary` — cùng cách tính với trang giỏ hàng |
 | "sản phẩm yêu thích của tôi" | Món đã lưu (mới lưu trước), nhắc món đang giảm giá / tạm hết hàng | Hỏi tiếp "cái thứ 2…", "so sánh…" được vì bot ghi nhớ danh sách vừa hiện |
 | "gợi ý cho tôi", "có gì hợp với mình" | Món bán chạy cùng danh mục với những gì khách đã mua / yêu thích, bỏ món đã mua; chưa có lịch sử thì đưa món bán chạy nhất | Chưa đăng nhập: mời đăng nhập để gợi ý chuẩn hơn |
 | "huỷ đơn được không" | Giải thích quy tắc (tự huỷ khi "Chờ xác nhận", đã xác nhận / đang giao thì gọi hotline, đã chuyển khoản thì shop hoàn tiền) + các đơn còn huỷ được | Bot không tự huỷ — khách bấm "Huỷ đơn" trong trang chi tiết đơn (tránh huỷ nhầm) |

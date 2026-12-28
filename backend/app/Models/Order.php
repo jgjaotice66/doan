@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\DeliveryFailReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ReturnStatus;
+use App\Support\Shipping;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,12 +18,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 #[Fillable([
-    'code', 'user_id', 'recipient_name', 'phone', 'address', 'note',
-    'subtotal', 'shipping_fee', 'total', 'payment_method', 'payment_status', 'status', 'completed_at',
+    'code', 'user_id', 'recipient_name', 'phone', 'address', 'province', 'note',
+    'subtotal', 'shipping_fee', 'shipping_discount', 'shipping_weight', 'total', 'payment_method', 'payment_status', 'status', 'completed_at',
+    'delivery_attempts', 'delivery_fail_reason', 'delivery_fail_note', 'delivery_failed_at',
 ])]
 class Order extends Model
 {
     use HasFactory;
+
+    /** Giao tối đa bấy nhiêu lần; vẫn không được thì phải nhận hàng về kho. */
+    public const MAX_DELIVERY_ATTEMPTS = 3;
 
     /**
      * @return array<string, string>
@@ -31,12 +37,43 @@ class Order extends Model
         return [
             'subtotal' => 'integer',
             'shipping_fee' => 'integer',
+            'shipping_discount' => 'integer',
+            'shipping_weight' => 'integer',
             'total' => 'integer',
             'payment_method' => PaymentMethod::class,
             'payment_status' => PaymentStatus::class,
             'status' => OrderStatus::class,
             'completed_at' => 'datetime',
+            'delivery_attempts' => 'integer',
+            'delivery_fail_reason' => DeliveryFailReason::class,
+            'delivery_failed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Các trạng thái chuyển tới được = luồng chung (OrderStatus), trừ "giao lại" khi đã giao đủ số lần.
+     *
+     * @return list<OrderStatus>
+     */
+    public function allowedNext(): array
+    {
+        return array_values(array_filter(
+            $this->status->allowedNext(),
+            fn (OrderStatus $next) => ! ($next === OrderStatus::Shipping && $this->outOfDeliveryAttempts()),
+        ));
+    }
+
+    public function outOfDeliveryAttempts(): bool
+    {
+        return $this->delivery_attempts >= self::MAX_DELIVERY_ATTEMPTS;
+    }
+
+    /**
+     * Địa chỉ đầy đủ để hiển thị (đơn cũ chưa có cột tỉnh thì địa chỉ đã ghi sẵn).
+     */
+    public function fullAddress(): string
+    {
+        return implode(', ', array_filter([$this->address, Shipping::name($this->province)]));
     }
 
     /**

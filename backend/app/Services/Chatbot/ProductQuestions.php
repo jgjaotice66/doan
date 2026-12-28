@@ -2,6 +2,7 @@
 
 namespace App\Services\Chatbot;
 
+use App\Enums\ProductGender;
 use App\Models\Product;
 use App\Support\ChatMessage;
 use Illuminate\Database\Eloquent\Builder;
@@ -142,7 +143,8 @@ class ProductQuestions
                     $product->isLowStock() => "{$subject} chỉ còn {$product->stock} cái thôi, bạn đặt sớm nhé.",
                     default => Reply::pick(["{$subject} vẫn còn hàng, bạn đặt được ngay.", "{$subject} còn hàng nha, shop giao được liền."], $seed),
                 },
-                'age' => $this->ageSentence($product, $subject, $kidAge),
+                'age' => $this->ageSentence($product, $subject, $kidAge)
+                    .($product->gender === ProductGender::Unisex ? '' : ' Shop xếp món này vào nhóm cho '.Str::lower($product->gender->label()).'.'),
                 'brand' => $subject.($product->brand ? " là hàng {$product->brand->name} chính hãng" : ' là hàng chính hãng')
                     .($product->category ? ", thuộc danh mục {$product->category->name}." : '.'),
                 'detail' => $this->excerpt($product) ?? "{$subject} chưa có mô tả chi tiết, bạn xem ảnh trong trang sản phẩm nhé.",

@@ -1,10 +1,12 @@
-import { ArrowCounterClockwise, ArrowLeft, CheckCircle, Money, Package, Truck, XCircle } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowLeft, CheckCircle, Money, Package, Truck, Warehouse, WarningCircle, XCircle } from '@phosphor-icons/react'
 import { Alert, App, Avatar, Button, Card, Col, Descriptions, Flex, Popconfirm, Result, Row, Skeleton, Table, Tag, Typography } from 'antd'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getErrorMessage } from '../../api/client'
+import DeliveryFailedModal from '../../components/admin/DeliveryFailedModal'
 import { ORDER_STATUS_COLORS, paymentTag, useAdminOrder, useOrderActions } from '../../features/admin/orders'
 import { RETURN_STATUS_COLORS } from '../../features/admin/returns'
-import { formatDateTime, formatVND } from '../../utils/format'
+import { formatDateTime, formatVND, formatWeight } from '../../utils/format'
 
 /** Nút cho từng trạng thái kế tiếp (server gửi danh sách hợp lệ trong allowed_next). */
 const STATUS_ACTIONS = {
@@ -23,6 +25,55 @@ const STATUS_ACTIONS = {
     icon: Package,
     confirm: 'Đánh dấu đơn đã giao thành công?',
   },
+}
+
+/** Từ "Giao thất bại" quay lại "Đang giao". */
+const REDELIVER_ACTION = { label: 'Giao lại', icon: Truck, confirm: 'Đã hẹn được khách, giao lại đơn này?' }
+
+/** Đơn giao thất bại: cho admin biết đã giao mấy lần, vì sao, và hai hướng xử lý. */
+function DeliveryAlert({ order }) {
+  const { attempts, max_attempts: max, fail_reason: reason, fail_note: note, failed_at: failedAt } = order.delivery
+  if (!reason || !['delivery_failed', 'cancelled'].includes(order.status.value)) return null
+
+  const failed = order.status.value === 'delivery_failed'
+  const detail = [`Lần giao ${attempts}/${max}`, formatDateTime(failedAt), note].filter(Boolean).join(' · ')
+
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      title={`Giao không thành công: ${reason.label}`}
+      description={
+        <>
+          {detail}
+          {failed && (
+            <div>
+              {attempts < max
+                ? 'Liên hệ khách để giao lại, hoặc bấm “Hàng đã về kho” khi shipper trả hàng (đơn huỷ, tồn kho cộng lại).'
+                : 'Đã giao đủ số lần. Khi shipper trả hàng, bấm “Hàng đã về kho” để huỷ đơn và cộng lại tồn kho.'}
+            </div>
+          )}
+        </>
+      }
+      style={{ marginBottom: 16 }}
+    />
+  )
+}
+
+/** Cảnh báo trước khi xác nhận đơn COD của khách từng bom hàng. */
+function BoomWarning({ order }) {
+  const count = order.customer?.failed_deliveries ?? 0
+  if (!count || order.status.value !== 'pending' || order.payment_method.value !== 'cod') return null
+
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      title={`Khách này từng bom ${count} đơn COD`}
+      description={`Nên gọi ${order.phone} xác nhận trước khi gửi hàng.`}
+      style={{ marginBottom: 16 }}
+    />
+  )
 }
 
 function ItemsCard({ order }) {
@@ -71,9 +122,17 @@ function ItemsCard({ order }) {
           <span>{formatVND(order.subtotal)}</span>
         </Flex>
         <Flex justify="space-between">
-          <Typography.Text type="secondary">Phí vận chuyển</Typography.Text>
-          <span>{formatVND(order.shipping_fee)}</span>
+          <Typography.Text type="secondary">
+            Phí vận chuyển{order.shipping_weight ? ` (${formatWeight(order.shipping_weight)})` : ''}
+          </Typography.Text>
+          <span>{formatVND(order.shipping_fee + order.shipping_discount)}</span>
         </Flex>
+        {order.shipping_discount > 0 && (
+          <Flex justify="space-between">
+            <Typography.Text type="secondary">Freeship (shop chịu)</Typography.Text>
+            <span>−{formatVND(order.shipping_discount)}</span>
+          </Flex>
+        )}
         <Flex justify="space-between" align="baseline">
           <Typography.Text strong>Tổng cộng</Typography.Text>
           <Typography.Text strong style={{ fontSize: 18 }}>
@@ -177,6 +236,18 @@ function RecipientCard({ order }) {
                   label: 'Tài khoản',
                   children: `${order.customer.name} · ${order.customer.email}`,
                 },
+                ...(order.customer.failed_deliveries
+                  ? [
+                      {
+                        label: 'Bom hàng',
+                        children: (
+                          <Tag color={order.customer.cod_blocked ? 'red' : 'orange'}>
+                            {order.customer.failed_deliveries} đơn{order.customer.cod_blocked && ' · đang khoá COD'}
+                          </Tag>
+                        ),
+                      },
+                    ]
+                  : []),
               ]
             : []),
         ]}
@@ -217,21 +288,28 @@ function OrderView({ order }) {
   const { message, modal } = App.useApp()
   const navigate = useNavigate()
   const { changeStatus, markPaid, markRefunded } = useOrderActions(order.id)
+  const [failOpen, setFailOpen] = useState(false)
   const busy = changeStatus.isPending || markPaid.isPending || markRefunded.isPending
 
   const showError = (fallback) => (error) => message.error(getErrorMessage(error, fallback))
 
-  const runStatus = (status) =>
-    changeStatus
-      .mutateAsync(status)
-      .then((updated) => message.success(`Đơn ${updated.code}: ${updated.status.label}`), showError('Không đổi được trạng thái'))
+  // Không trả về promise của message (nó chỉ xong khi thông báo tắt) — nếu không hộp thoại sẽ treo vài giây.
+  const notify = (text) => {
+    message.success(text)
+  }
 
+  const runStatus = (status, extra) =>
+    changeStatus
+      .mutateAsync({ status, ...extra })
+      .then((updated) => notify(`Đơn ${updated.code}: ${updated.status.label}`), showError('Không đổi được trạng thái'))
+
+  const failed = order.status.value === 'delivery_failed'
   const onCancel = () =>
     modal.confirm({
-      title: `Huỷ đơn ${order.code}?`,
+      title: failed ? 'Hàng đã về tới kho?' : `Huỷ đơn ${order.code}?`,
       content: (
         <>
-          Số lượng sản phẩm trong đơn được hoàn lại kho. Không thể hoàn tác.
+          {failed ? 'Đơn được huỷ và số lượng sản phẩm cộng lại vào kho.' : 'Số lượng sản phẩm trong đơn được hoàn lại kho.'} Không thể hoàn tác.
           {order.payment_status.value === 'paid' && (
             <Typography.Paragraph type="danger" strong style={{ margin: '8px 0 0' }}>
               Khách đã chuyển khoản {formatVND(order.total)} — nhớ hoàn tiền cho khách.
@@ -239,7 +317,7 @@ function OrderView({ order }) {
           )}
         </>
       ),
-      okText: 'Huỷ đơn',
+      okText: failed ? 'Đã nhận hàng về' : 'Huỷ đơn',
       okButtonProps: { danger: true },
       cancelText: 'Không',
       onOk: () => runStatus('cancelled'),
@@ -251,7 +329,7 @@ function OrderView({ order }) {
       content: `Đã nhận ${formatVND(order.total)} với nội dung “${order.code}”. Khách sẽ thấy đơn “Đã thanh toán”.`,
       okText: 'Đã nhận tiền',
       cancelText: 'Chưa',
-      onOk: () => markPaid.mutateAsync().then(() => message.success('Đã xác nhận thanh toán'), showError('Không xác nhận được thanh toán')),
+      onOk: () => markPaid.mutateAsync().then(() => notify('Đã xác nhận thanh toán'), showError('Không xác nhận được thanh toán')),
     })
 
   const onMarkRefunded = () =>
@@ -260,10 +338,11 @@ function OrderView({ order }) {
       content: `Bạn đã chuyển trả ${formatVND(order.total)} cho khách của đơn ${order.code}. Khách sẽ thấy “Đã hoàn tiền”.`,
       okText: 'Đã hoàn tiền',
       cancelText: 'Chưa',
-      onOk: () => markRefunded.mutateAsync().then(() => message.success('Đã ghi nhận hoàn tiền'), showError('Không ghi nhận được hoàn tiền')),
+      onOk: () => markRefunded.mutateAsync().then(() => notify('Đã ghi nhận hoàn tiền'), showError('Không ghi nhận được hoàn tiền')),
     })
 
   const forward = order.allowed_next.filter((next) => STATUS_ACTIONS[next.value])
+  const canFail = order.allowed_next.some((next) => next.value === 'delivery_failed')
   const canCancel = order.allowed_next.some((next) => next.value === 'cancelled')
 
   return (
@@ -282,12 +361,17 @@ function OrderView({ order }) {
 
         <Flex gap={8} wrap>
           {canCancel && (
-            <Button danger icon={<XCircle size={16} />} disabled={busy} onClick={onCancel}>
-              Huỷ đơn
+            <Button danger icon={failed ? <Warehouse size={16} /> : <XCircle size={16} />} disabled={busy} onClick={onCancel}>
+              {failed ? 'Hàng đã về kho' : 'Huỷ đơn'}
+            </Button>
+          )}
+          {canFail && (
+            <Button danger icon={<WarningCircle size={16} />} disabled={busy} onClick={() => setFailOpen(true)}>
+              Giao thất bại
             </Button>
           )}
           {forward.map((next) => {
-            const action = STATUS_ACTIONS[next.value]
+            const action = failed ? REDELIVER_ACTION : STATUS_ACTIONS[next.value]
             const Icon = action.icon
             // Đơn chuyển khoản chưa có tiền: vẫn cho xác nhận (admin tự quyết) nhưng nhắc trước.
             const warn = next.value === 'confirmed' && order.can_mark_paid
@@ -303,7 +387,7 @@ function OrderView({ order }) {
                 <Button
                   type="primary"
                   icon={<Icon size={16} />}
-                  loading={changeStatus.isPending && changeStatus.variables === next.value}
+                  loading={changeStatus.isPending && changeStatus.variables?.status === next.value}
                   disabled={busy}
                 >
                   {action.label}
@@ -314,6 +398,15 @@ function OrderView({ order }) {
         </Flex>
       </Flex>
 
+      <DeliveryFailedModal
+        open={failOpen}
+        loading={changeStatus.isPending}
+        onCancel={() => setFailOpen(false)}
+        onSubmit={(values) => runStatus('delivery_failed', values).then(() => setFailOpen(false))}
+      />
+
+      <BoomWarning order={order} />
+      <DeliveryAlert order={order} />
       {order.status.value === 'cancelled' && (
         <Alert type="error" showIcon title="Đơn đã huỷ — tồn kho đã được hoàn lại." style={{ marginBottom: 16 }} />
       )}

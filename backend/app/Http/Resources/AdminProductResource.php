@@ -34,6 +34,13 @@ class AdminProductResource extends JsonResource
             'low_stock_threshold' => $this->low_stock_threshold,
             'effective_low_stock_threshold' => $this->lowStockThreshold(),
             'min_age' => $this->min_age,
+            'gender' => ['value' => $this->gender->value, 'label' => $this->gender->label()],
+            // Gram / cm; shipping_weight = cân nặng thực sự dùng để tính phí ship.
+            'weight' => $this->weight,
+            'length_cm' => $this->length_cm,
+            'width_cm' => $this->width_cm,
+            'height_cm' => $this->height_cm,
+            'shipping_weight' => $this->shippingWeight(),
             'is_featured' => $this->is_featured,
             'status' => ['value' => $this->status->value, 'label' => $this->status->label()],
             'category' => $this->whenLoaded('category', fn () => ['id' => $this->category->id, 'name' => $this->category->name]),

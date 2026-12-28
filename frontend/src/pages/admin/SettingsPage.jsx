@@ -7,7 +7,8 @@ import { getErrorMessage } from '../../api/client'
 import { adminSettingsApi } from '../../api/admin/settings'
 import { applyFormErrors } from '../../features/admin/formErrors'
 import { LOW_STOCK_RELATED_KEYS } from '../../features/admin/inventory'
-import { formatVND } from '../../utils/format'
+import { useProvinces } from '../../features/catalog/queries'
+import { formatVND, moneyFormatter, moneyParser } from '../../utils/format'
 
 const settingsKey = ['admin', 'settings']
 
@@ -229,6 +230,101 @@ function LowStockCard({ settings }) {
   )
 }
 
+const ZONES = [
+  { name: 'same_province', label: 'Cùng tỉnh/thành' },
+  { name: 'same_region', label: 'Cùng miền' },
+  { name: 'other_region', label: 'Khác miền' },
+]
+
+const MONEY_INPUT = { step: 1000, precision: 0, suffix: '₫', style: { width: '100%' }, formatter: moneyFormatter, parser: moneyParser }
+
+/**
+ * Phí ship theo vùng (so với tỉnh/thành của cửa hàng) + cân nặng, và freeship cho đơn đủ tiền. Đơn đã đặt giữ phí cũ.
+ */
+function ShippingCard({ settings }) {
+  const { message } = App.useApp()
+  const queryClient = useQueryClient()
+  const provinces = useProvinces()
+  const [form] = Form.useForm()
+  const freeFrom = Form.useWatch('free_from', form)
+
+  const save = useMutation({
+    // Ô trống phải gửi null (= tắt / không giới hạn), không được thiếu.
+    mutationFn: (values) => adminSettingsApi.updateShipping({ ...values, free_from: values.free_from ?? null, free_max: values.free_max ?? null }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(settingsKey, saved)
+      queryClient.invalidateQueries({ queryKey: ['shop'] })
+      queryClient.invalidateQueries({ queryKey: ['shipping'] })
+      queryClient.invalidateQueries({ queryKey: ['cart'] })
+      message.success('Đã lưu phí vận chuyển')
+    },
+    onError: (error) => applyFormErrors(form, error, message),
+  })
+
+  return (
+    <Card title="Phí vận chuyển">
+      <Form form={form} layout="vertical" initialValues={settings.shipping} onFinish={save.mutate} disabled={save.isPending}>
+        <Form.Item
+          name="province"
+          label="Tỉnh/thành của cửa hàng"
+          extra="Nơi gửi hàng, dùng để xét khách ở gần hay xa."
+          rules={[{ required: true, message: 'Vui lòng chọn tỉnh/thành' }]}
+          style={{ maxWidth: 360 }}
+        >
+          <Select
+            loading={provinces.isPending}
+            options={provinces.data?.map((p) => ({ value: p.code, label: p.name }))}
+            showSearch={{ optionFilterProp: 'label' }}
+          />
+        </Form.Item>
+        <Row gutter={16}>
+          {ZONES.map((zone) => (
+            <Col key={zone.name} xs={24} md={8}>
+              <Typography.Title level={5} style={{ marginTop: 0 }}>
+                {zone.label}
+              </Typography.Title>
+              <Form.Item name={zone.name} label="1kg đầu" rules={[{ required: true, message: 'Vui lòng nhập phí' }]} style={{ marginBottom: 12 }}>
+                <InputNumber min={0} max={1000000} {...MONEY_INPUT} />
+              </Form.Item>
+              <Form.Item name={`extra_${zone.name}`} label="Mỗi kg thêm" rules={[{ required: true, message: 'Vui lòng nhập phí' }]}>
+                <InputNumber min={0} max={1000000} {...MONEY_INPUT} />
+              </Form.Item>
+            </Col>
+          ))}
+        </Row>
+        <Typography.Title level={5} style={{ marginTop: 0 }}>
+          Freeship
+        </Typography.Title>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="free_from"
+              label="Áp dụng cho đơn từ"
+              extra="Tính theo tiền hàng, chưa gồm phí ship. Để trống để tắt freeship."
+              rules={[{ type: 'number', min: 1000, message: 'Tối thiểu 1.000 ₫, muốn tắt thì để trống' }]}
+            >
+              <InputNumber min={0} max={1000000000} placeholder="Đang tắt" {...MONEY_INPUT} step={100000} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="free_max"
+              label="Giảm tối đa"
+              extra="Phần phí ship vượt mức này khách tự trả. Để trống để miễn phí hoàn toàn."
+              rules={[{ type: 'number', min: 1000, message: 'Tối thiểu 1.000 ₫, không giới hạn thì để trống' }]}
+            >
+              <InputNumber min={0} max={1000000} placeholder="Không giới hạn" disabled={save.isPending || freeFrom == null} {...MONEY_INPUT} />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Button type="primary" htmlType="submit" icon={<FloppyDisk size={16} />} loading={save.isPending}>
+          Lưu phí vận chuyển
+        </Button>
+      </Form>
+    </Card>
+  )
+}
+
 /**
  * Số hotline hiện ở nút gọi nổi góc dưới bên phải storefront. Để trống thì ẩn nút.
  */
@@ -298,6 +394,7 @@ export default function SettingsPage() {
       ) : (
         <Flex vertical gap={16}>
           <SettingsForm settings={settings} />
+          <ShippingCard settings={settings} />
           <ContactCard settings={settings} />
           <LowStockCard settings={settings} />
         </Flex>

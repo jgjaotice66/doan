@@ -13,7 +13,9 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReturnController;
 use App\Http\Controllers\Api\WishlistController;
+use App\Support\Shipping;
 use App\Support\ShopSettings;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -29,8 +31,10 @@ Route::prefix('v1')->group(function () {
     Route::get('/shop', fn () => ['data' => [
         'hotline' => ShopSettings::hotline(),
         'return_days' => (int) config('shop.return_days'),
-        'shipping_fee' => (int) config('shop.shipping_fee'),
+        'shipping' => Arr::except(ShopSettings::shipping(), 'province'),
     ]]);
+    // Tỉnh/thành kèm vùng + phí ship của đơn tới 1kg (phí đúng theo giỏ: GET /cart/shipping).
+    Route::get('/shipping/provinces', fn () => ['data' => Shipping::quotes()]);
     Route::get('/products', [ProductController::class, 'index']);
     Route::get('/products/{slug}', [ProductController::class, 'show']);
     Route::get('/posts', [PostController::class, 'index']);
@@ -56,6 +60,7 @@ Route::prefix('v1')->group(function () {
         Route::put('/me/password', [ProfileController::class, 'updatePassword']);
 
         Route::get('/cart', [CartController::class, 'index']);
+        Route::get('/cart/shipping', [CartController::class, 'shipping']);
         Route::post('/cart', [CartController::class, 'store']);
         Route::patch('/cart/{id}', [CartController::class, 'update'])->whereNumber('id');
         Route::delete('/cart/{id}', [CartController::class, 'destroy'])->whereNumber('id');
@@ -109,6 +114,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
             Route::patch('/users/{user}/toggle-active', [Admin\UserController::class, 'toggleActive'])->name('users.toggle-active');
+            Route::patch('/users/{user}/unlock-cod', [Admin\UserController::class, 'unlockCod'])->name('users.unlock-cod');
 
             // /order phải khai báo trước apiResource, nếu không "order" bị hiểu là {banner}.
             Route::put('/banners/order', [Admin\BannerController::class, 'reorder'])->name('banners.reorder');
@@ -122,6 +128,7 @@ Route::prefix('v1')->group(function () {
             Route::put('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
             Route::put('/settings/low-stock', [Admin\SettingController::class, 'updateLowStock'])->name('settings.low-stock');
             Route::put('/settings/hotline', [Admin\SettingController::class, 'updateHotline'])->name('settings.hotline');
+            Route::put('/settings/shipping', [Admin\SettingController::class, 'updateShipping'])->name('settings.shipping');
         });
     });
 });

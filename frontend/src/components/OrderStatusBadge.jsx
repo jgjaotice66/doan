@@ -4,6 +4,7 @@ const STATUS_VARIANTS = {
   pending: 'warning',
   confirmed: 'accent',
   shipping: 'primary',
+  delivery_failed: 'warning',
   completed: 'success',
   cancelled: 'danger',
 }

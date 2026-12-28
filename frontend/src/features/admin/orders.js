@@ -13,6 +13,7 @@ export const ORDER_STATUS_COLORS = {
   pending: 'gold',
   confirmed: 'blue',
   shipping: 'geekblue',
+  delivery_failed: 'volcano',
   completed: 'green',
   cancelled: 'default',
 }
@@ -21,8 +22,18 @@ export const ORDER_STATUS_OPTIONS = [
   { value: 'pending', label: 'Chờ xác nhận' },
   { value: 'confirmed', label: 'Đã xác nhận' },
   { value: 'shipping', label: 'Đang giao' },
+  { value: 'delivery_failed', label: 'Giao thất bại' },
   { value: 'completed', label: 'Hoàn thành' },
   { value: 'cancelled', label: 'Đã huỷ' },
+]
+
+/** Lý do giao thất bại — khớp enum DeliveryFailReason ở backend. */
+export const DELIVERY_FAIL_REASONS = [
+  { value: 'refused', label: 'Khách từ chối nhận hàng' },
+  { value: 'unreachable', label: 'Không liên lạc được với khách' },
+  { value: 'wrong_address', label: 'Sai địa chỉ hoặc số điện thoại' },
+  { value: 'rescheduled', label: 'Khách hẹn giao ngày khác' },
+  { value: 'other', label: 'Lý do khác' },
 ]
 
 export const PAYMENT_METHOD_OPTIONS = [
@@ -78,7 +89,7 @@ export function useOrderActions(orderId) {
   }
 
   const changeStatus = useMutation({
-    mutationFn: (status) => adminOrdersApi.updateStatus(orderId, status),
+    mutationFn: (payload) => adminOrdersApi.updateStatus(orderId, payload),
     onSuccess: (order) => {
       onSuccess(order)
       if (order.status.value === 'cancelled') {

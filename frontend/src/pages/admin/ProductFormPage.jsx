@@ -11,13 +11,10 @@ import { adminProductKeys, useAdminProduct } from '../../features/admin/products
 import { categoryOptions } from '../../features/admin/categoryOptions'
 import { useCrudMutations } from '../../features/admin/useCrudMutations'
 import { useBrands, useCategories } from '../../features/catalog/queries'
+import { formatWeight, moneyFormatter, moneyParser } from '../../utils/format'
 import { AGE_GROUPS, ageLabel } from '../../utils/product'
 
 const FORM_ID = 'product-form'
-
-/** 1250000 ⇄ "1.250.000" */
-const moneyFormatter = (value) => (value == null || value === '' ? '' : `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.'))
-const moneyParser = (value) => (value ? value.replace(/\D/g, '') : '')
 
 const AGE_OPTIONS = AGE_GROUPS.map((age) => ({ value: age, label: ageLabel(age) }))
 
@@ -32,6 +29,11 @@ const EMPTY = {
   low_stock_threshold: null,
   stock: 0,
   min_age: 0,
+  gender: 'unisex',
+  weight: 500,
+  length_cm: null,
+  width_cm: null,
+  height_cm: null,
   is_featured: false,
   status: 'active',
   images: [],
@@ -48,6 +50,11 @@ const toFormValues = (product) => ({
   sale_price: product.sale_price,
   low_stock_threshold: product.low_stock_threshold,
   min_age: product.min_age,
+  gender: product.gender.value,
+  weight: product.weight,
+  length_cm: product.length_cm,
+  width_cm: product.width_cm,
+  height_cm: product.height_cm,
   is_featured: product.is_featured,
   status: product.status.value,
 })
@@ -71,6 +78,62 @@ function ThresholdField({ tree }) {
   )
 }
 
+const BOX_FIELDS = [
+  { name: 'length_cm', label: 'Dài' },
+  { name: 'width_cm', label: 'Rộng' },
+  { name: 'height_cm', label: 'Cao' },
+]
+
+/** Cân nặng + kích thước hộp để tính phí ship; hộp to mà nhẹ thì tính theo cân quy đổi (D × R × C / 5000, khớp backend). */
+function PackageCard() {
+  const form = Form.useFormInstance()
+  const weight = Form.useWatch('weight', form) ?? 0
+  const [length, width, height] = [Form.useWatch('length_cm', form), Form.useWatch('width_cm', form), Form.useWatch('height_cm', form)]
+  const volumetric = Math.ceil(((length ?? 0) * (width ?? 0) * (height ?? 0)) / 5)
+
+  return (
+    <Card title="Vận chuyển">
+      <Form.Item
+        name="weight"
+        label="Cân nặng (gồm hộp)"
+        rules={[
+          { required: true, message: 'Vui lòng nhập cân nặng' },
+          { type: 'number', min: 1, message: 'Cân nặng phải lớn hơn 0' },
+        ]}
+      >
+        <InputNumber style={{ width: '100%' }} min={0} max={100000} step={50} precision={0} suffix="g" formatter={moneyFormatter} parser={moneyParser} />
+      </Form.Item>
+      <Typography.Paragraph style={{ marginBottom: 8 }}>
+        Kích thước hộp (cm) <Typography.Text type="secondary">– không bắt buộc</Typography.Text>
+      </Typography.Paragraph>
+      <Row gutter={8}>
+        {BOX_FIELDS.map(({ name, label }) => (
+          <Col key={name} span={8}>
+            <Form.Item
+              name={name}
+              dependencies={BOX_FIELDS.map((f) => f.name).filter((n) => n !== name)}
+              rules={[
+                ({ getFieldsValue }) => ({
+                  validator: (_, value) =>
+                    value == null && Object.values(getFieldsValue(BOX_FIELDS.map((f) => f.name))).some((v) => v != null)
+                      ? Promise.reject(new Error('Còn thiếu'))
+                      : Promise.resolve(),
+                }),
+              ]}
+            >
+              <InputNumber style={{ width: '100%' }} min={1} max={300} precision={0} prefix={label} controls={false} aria-label={`${label} (cm)`} />
+            </Form.Item>
+          </Col>
+        ))}
+      </Row>
+      <Typography.Text type="secondary">
+        Tính phí ship theo <strong>{formatWeight(Math.max(weight, volumetric))}</strong>
+        {volumetric > weight ? ' (quy đổi từ kích thước hộp).' : ' (cân thật).'} Nên điền kích thước cho hàng to mà nhẹ.
+      </Typography.Text>
+    </Card>
+  )
+}
+
 function ProductForm({ product }) {
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -90,6 +153,7 @@ function ProductForm({ product }) {
       description: rest.description?.trim() || null,
       sale_price: rest.sale_price ?? null,
       low_stock_threshold: rest.low_stock_threshold ?? null,
+      ...Object.fromEntries(BOX_FIELDS.map(({ name }) => [name, rest[name] ?? null])),
       // Tồn kho + ảnh chỉ gửi lúc tạo; khi sửa có màn Kho / khu ảnh riêng.
       ...(isEdit ? {} : { stock, images: images.map((item) => item.file) }),
     }
@@ -271,6 +335,8 @@ function ProductForm({ product }) {
                 <ThresholdField tree={tree} />
               </Card>
 
+              <PackageCard />
+
               <Card title="Hiển thị">
                 <Form.Item name="status" label="Trạng thái">
                   <Radio.Group
@@ -284,6 +350,16 @@ function ProductForm({ product }) {
                 </Form.Item>
                 <Form.Item name="min_age" label="Độ tuổi phù hợp">
                   <Select options={AGE_OPTIONS} />
+                </Form.Item>
+                <Form.Item name="gender" label="Giới tính phù hợp" extra="Khách lọc “Bé trai” hoặc “Bé gái” đều thấy hàng “Cả hai”.">
+                  <Radio.Group
+                    optionType="button"
+                    options={[
+                      { value: 'boy', label: 'Bé trai' },
+                      { value: 'girl', label: 'Bé gái' },
+                      { value: 'unisex', label: 'Cả hai' },
+                    ]}
+                  />
                 </Form.Item>
                 <Form.Item name="is_featured" label="Sản phẩm nổi bật" valuePropName="checked" extra="Hiện ở mục Nổi bật trên trang chủ." style={{ marginBottom: 0 }}>
                   <Switch />

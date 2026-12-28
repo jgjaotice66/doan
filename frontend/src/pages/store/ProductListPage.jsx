@@ -9,7 +9,7 @@ import Skeleton from '../../components/ui/Skeleton'
 import { useBrands, useCategories, useProducts } from '../../features/catalog/queries'
 import { PER_PAGE, SORT_OPTIONS, useProductFilters } from '../../features/catalog/useProductFilters'
 import { formatVND } from '../../utils/format'
-import { ageLabel } from '../../utils/product'
+import { ageLabel, GENDER_LABELS } from '../../utils/product'
 
 /** Gộp cây danh mục thành map slug → danh mục. */
 const flattenCategories = (tree = []) =>
@@ -38,6 +38,7 @@ function ActiveFilters({ filters, setFilters, clearFilters, categoryMap, brandMa
     chips.push({ key: `b-${slug}`, label: brandMap[slug]?.name ?? slug, remove: { brand: filters.brand.filter((b) => b !== slug) } }),
   )
   if (filters.min_age != null) chips.push({ key: 'age', label: `Tuổi ${ageLabel(filters.min_age)}`, remove: { min_age: null } })
+  if (filters.gender) chips.push({ key: 'gender', label: GENDER_LABELS[filters.gender], remove: { gender: '' } })
   if (filters.price_min != null || filters.price_max != null) {
     chips.push({ key: 'price', label: priceLabel(filters.price_min, filters.price_max), remove: { price_min: null, price_max: null } })
   }
@@ -87,7 +88,7 @@ export default function ProductListPage() {
     : (categoryMap[filters.category]?.name ?? (filters.featured ? 'Sản phẩm nổi bật' : 'Tất cả sản phẩm'))
 
   // Xoá cả từ khoá khi người dùng chủ động "xoá bộ lọc" ở trạng thái rỗng.
-  const resetAll = () => setFilters({ q: '', category: '', brand: [], min_age: null, price_min: null, price_max: null, featured: false })
+  const resetAll = () => setFilters({ q: '', category: '', brand: [], min_age: null, gender: '', price_min: null, price_max: null, featured: false })
 
   const goToPage = (page) => {
     setFilters({ page })

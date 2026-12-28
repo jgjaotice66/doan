@@ -32,6 +32,7 @@ class ProductResource extends JsonResource
             'in_stock' => $this->stock > 0,
             'low_stock' => $this->stock > 0 && $this->isLowStock(),
             'min_age' => $this->min_age,
+            'gender' => ['value' => $this->gender->value, 'label' => $this->gender->label()],
             'is_featured' => $this->is_featured,
             'brand' => new BrandResource($this->whenLoaded('brand')),
         ];

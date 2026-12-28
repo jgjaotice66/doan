@@ -24,7 +24,7 @@ class PlaceOrderTest extends TestCase
         parent::setUp();
 
         config([
-            'shop.shipping_fee' => 30000,
+            'shop.shipping' => ['province' => 'hcm', 'same_province' => 20000, 'same_region' => 30000, 'other_region' => 45000],
             'shop.vietqr' => ['bank' => 'MB', 'account' => '0123456789', 'account_name' => 'TOY STORE'],
         ]);
         $this->user = User::factory()->create();
@@ -38,7 +38,8 @@ class PlaceOrderTest extends TestCase
         return $this->actingAs($user ?? $this->user, 'sanctum')->postJson('/api/v1/orders', array_merge([
             'recipient_name' => 'Nguyễn Văn A',
             'phone' => '0901234567',
-            'address' => '12 Lê Lợi, Quận 1, TP.HCM',
+            'address' => '12 Lê Lợi, P. Bến Thành',
+            'province' => 'can-tho',
             'note' => 'Giao giờ hành chính',
             'payment_method' => 'cod',
         ], $overrides));
@@ -99,7 +100,7 @@ class PlaceOrderTest extends TestCase
         $this->assertSame($this->user->id, $order->user_id);
         $this->assertSame(OrderStatus::Pending, $order->status);
         $this->assertSame(PaymentStatus::Unpaid, $order->payment_status);
-        $this->assertSame('12 Lê Lợi, Quận 1, TP.HCM', $order->address);
+        $this->assertSame(['12 Lê Lợi, P. Bến Thành', 'can-tho'], [$order->address, $order->province]);
 
         $this->assertSame(8, $gundam->refresh()->stock);
         $this->assertSame(0, $lego->refresh()->stock);

@@ -25,6 +25,16 @@ export function useCart() {
 }
 
 /**
+ * Phí ship tới từng tỉnh/thành cho đúng giỏ này; giỏ đổi thì key đổi → tính lại.
+ * Khoá con của ['shipping'] nên admin lưu bảng phí là làm mới luôn.
+ */
+export function useCartShipping(cart) {
+  const userId = useAuthStore((s) => s.user?.id)
+  const lines = cart.items.map((item) => `${item.id}:${item.quantity}:${item.line_total}`).join()
+  return useQuery({ queryKey: ['shipping', 'cart', userId, lines], queryFn: cartApi.shipping, staleTime: 0 })
+}
+
+/**
  * API trả về cả giỏ mới sau mỗi thao tác → ghi thẳng vào cache,
  * tổng tiền và badge đổi ngay mà không cần gọi lại GET /cart.
  */

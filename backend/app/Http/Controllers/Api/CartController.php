@@ -10,6 +10,7 @@ use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\CartService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
@@ -22,6 +23,14 @@ class CartController extends Controller
     public function index(Request $request): CartResource
     {
         return $this->respond($request->user());
+    }
+
+    /**
+     * Phí ship của giỏ hiện tại tới từng tỉnh/thành (trang thanh toán).
+     */
+    public function shipping(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->cart->shippingQuotes($request->user())]);
     }
 
     public function store(StoreCartItemRequest $request): CartResource

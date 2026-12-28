@@ -15,6 +15,7 @@ const TABS = [
   { value: 'pending', label: 'Chờ xác nhận' },
   { value: 'confirmed', label: 'Đã xác nhận' },
   { value: 'shipping', label: 'Đang giao' },
+  { value: 'delivery_failed', label: 'Giao thất bại' },
   { value: 'completed', label: 'Hoàn thành' },
   { value: 'cancelled', label: 'Đã huỷ' },
 ]

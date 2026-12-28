@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
+import { GENDER_LABELS } from '../../utils/product'
 
 export const AGE_GROUPS = [0, 3, 6, 8, 14, 18]
 
@@ -20,12 +21,14 @@ const toInt = (value) => (/^\d+$/.test(value ?? '') ? Number(value) : null)
 function parse(searchParams) {
   const sort = searchParams.get('sort')
   const minAge = toInt(searchParams.get('min_age'))
+  const gender = searchParams.get('gender')
 
   return {
     q: searchParams.get('q')?.trim() ?? '',
     category: searchParams.get('category') ?? '',
     brand: (searchParams.get('brand') ?? '').split(',').filter(Boolean),
     min_age: AGE_GROUPS.includes(minAge) ? minAge : null,
+    gender: Object.hasOwn(GENDER_LABELS, gender ?? '') ? gender : '',
     price_min: toInt(searchParams.get('price_min')),
     price_max: toInt(searchParams.get('price_max')),
     featured: searchParams.get('featured') === '1',
@@ -43,6 +46,7 @@ function serialize(filters) {
   if (filters.category) params.set('category', filters.category)
   if (filters.brand.length) params.set('brand', filters.brand.join(','))
   if (filters.min_age != null) params.set('min_age', String(filters.min_age))
+  if (filters.gender) params.set('gender', filters.gender)
   if (filters.price_min != null) params.set('price_min', String(filters.price_min))
   if (filters.price_max != null) params.set('price_max', String(filters.price_max))
   if (filters.featured) params.set('featured', '1')
@@ -83,6 +87,7 @@ export function useProductFilters() {
     (filters.category ? 1 : 0) +
     filters.brand.length +
     (filters.min_age != null ? 1 : 0) +
+    (filters.gender ? 1 : 0) +
     (filters.price_min != null || filters.price_max != null ? 1 : 0) +
     (filters.featured ? 1 : 0)
 
@@ -93,6 +98,7 @@ export function useProductFilters() {
       category: filters.category,
       brand: filters.brand.join(','),
       min_age: filters.min_age,
+      gender: filters.gender,
       price_min: filters.price_min,
       price_max: filters.price_max,
       featured: filters.featured ? 1 : null,

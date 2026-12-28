@@ -38,7 +38,7 @@ class ProductSearch
     private const PRICIER = ['xin hon', 'dat hon', 'cao hon', 'tot hon'];
 
     /** Các khoá bộ lọc lưu trong context. */
-    private const FILTER_KEYS = ['q', 'category', 'brand', 'min_age', 'price_min', 'price_max', 'sort', 'on_sale'];
+    private const FILTER_KEYS = ['q', 'category', 'brand', 'min_age', 'price_min', 'price_max', 'sort', 'on_sale', 'gender'];
 
     public function __construct(private Vocabulary $vocabulary) {}
 
@@ -199,6 +199,7 @@ class ProductSearch
 
     /**
      * Query sản phẩm đang bán theo bộ lọc của bot. Tuổi = "phù hợp với bé X tuổi" (min_age ≤ X).
+     * Bé trai / gái chỉ dùng khi khách chưa nêu loại hay tên cụ thể: bé gái thích Gundam thì vẫn phải thấy Gundam.
      *
      * @param  array<string, mixed>  $filters
      * @return Builder<Product>
@@ -219,7 +220,11 @@ class ProductSearch
                 array_reverse($slugs),
             ));
 
+        $specific = ($filters['category'] ?? null) !== null || ($filters['q'] ?? null) !== null;
+        $gender = $filters['gender'] ?? null;
+
         return ProductFilter::apply($query, [
+            'gender' => ! $specific && in_array($gender, ['boy', 'girl'], true) ? $gender : null,
             'q' => $filters['q'] ?? null,
             'category' => $filters['category'] ?? null,
             'brand' => ($filters['brand'] ?? null) ? [$filters['brand']] : null,

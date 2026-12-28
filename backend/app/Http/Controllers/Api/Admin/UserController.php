@@ -76,6 +76,17 @@ class UserController extends Controller
     }
 
     /**
+     * Mở lại COD cho khách từng bom hàng: các lần bom trước mốc này không tính nữa.
+     */
+    public function unlockCod(User $user): AdminUserResource
+    {
+        $user->cod_unlocked_at = now();
+        $user->save();
+
+        return new AdminUserResource($this->withStats(User::query())->findOrFail($user->id));
+    }
+
+    /**
      * Số đơn (mọi trạng thái) + tổng chi tiêu = tổng tiền đơn đã thanh toán và chưa huỷ
      * (đơn huỷ chờ hoàn / đã hoàn tiền không tính).
      *
@@ -85,7 +96,14 @@ class UserController extends Controller
     private function withStats(Builder $query): Builder
     {
         return $query
-            ->withCount('orders')
+            ->withCount([
+                'orders',
+                'failedCodOrders as failed_deliveries',
+                // Cùng điều kiện với User::isCodBlocked().
+                'failedCodOrders as active_failed_deliveries' => fn ($query) => $query->where(fn ($query) => $query
+                    ->whereNull('users.cod_unlocked_at')
+                    ->orWhereColumn('orders.delivery_failed_at', '>', 'users.cod_unlocked_at')),
+            ])
             ->withSum(['orders as total_spent' => fn ($query) => $query
                 ->where('payment_status', PaymentStatus::Paid)
                 ->where('status', '!=', OrderStatus::Cancelled)], 'total');

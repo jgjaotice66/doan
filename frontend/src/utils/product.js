@@ -15,3 +15,6 @@ export const AGE_GROUPS = [0, 3, 6, 8, 14, 18]
 export function ageLabel(minAge) {
   return minAge ? `${minAge}+` : 'Mọi lứa tuổi'
 }
+
+/** Lựa chọn lọc theo giới tính (API trả kèm cả hàng hợp cả hai) — khớp enum ProductGender ở backend. */
+export const GENDER_LABELS = { boy: 'Bé trai', girl: 'Bé gái' }

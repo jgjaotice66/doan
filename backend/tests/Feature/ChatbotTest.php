@@ -28,7 +28,7 @@ class ChatbotTest extends TestCase
     {
         parent::setUp();
 
-        config(['shop.hotline' => '0123456789', 'shop.return_days' => 10, 'shop.shipping_fee' => 30000]);
+        config(['shop.hotline' => '0123456789', 'shop.return_days' => 10, 'shop.shipping' => ['province' => 'hcm', 'same_province' => 20000, 'same_region' => 30000, 'other_region' => 45000]]);
 
         $this->gundam = Category::factory()->create(['name' => 'Gundam / Gunpla', 'slug' => 'gundam']);
         $this->figure = Category::factory()->create(['name' => 'Figure', 'slug' => 'figure']);
@@ -273,7 +273,7 @@ class ChatbotTest extends TestCase
 
     public function test_shipping_fee_from_config(): void
     {
-        $response = $this->ask('ship về Đà Nẵng bao nhiêu tiền')->assertJsonPath('data.intent', 'shipping');
+        $response = $this->ask('ship về Cần Thơ bao nhiêu tiền')->assertJsonPath('data.intent', 'shipping');
 
         $this->assertStringContainsString('30.000đ', $response->json('data.text'));
     }

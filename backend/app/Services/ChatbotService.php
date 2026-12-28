@@ -14,6 +14,7 @@ use App\Services\Chatbot\ProductSearch;
 use App\Services\Chatbot\Reply;
 use App\Services\Chatbot\Vocabulary;
 use App\Support\ChatMessage;
+use App\Support\Shipping;
 use App\Support\ShopSettings;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -130,7 +131,7 @@ class ChatbotService
                     'orders' => $this->orders(new ChatMessage($message), $user),
                     'returns' => $this->returns(),
                     'payment' => $this->payment(),
-                    'shipping' => $this->shipping(),
+                    'shipping' => $this->shipping($chat),
                     'hotline' => $this->hotline(),
                 };
             }
@@ -237,10 +238,25 @@ class ChatbotService
     /**
      * @return array<string, mixed>
      */
-    private function shipping(): array
+    private function shipping(ChatMessage $chat): array
     {
-        $fee = (int) config('shop.shipping_fee');
-        $text = $fee > 0 ? 'Phí giao hàng đồng giá '.Reply::money($fee).' cho mỗi đơn.' : 'Shop đang miễn phí giao hàng cho mọi đơn.';
+        $fees = ShopSettings::shipping();
+        $province = Shipping::mentionedIn($chat);
+        // Câu có nêu tỉnh/thành → báo đúng phí tới đó; không thì nêu cả 3 mức.
+        if ($province) {
+            $zone = Shipping::zone($province);
+            $text = 'Phí giao tới '.Shipping::name($province).' là '.Reply::money($fees[$zone]).' cho đơn tới 1kg, mỗi kg thêm '
+                .Reply::money($fees["extra_{$zone}"]).'.';
+        } else {
+            $text = 'Phí giao hàng tính theo nơi nhận và cân nặng, shop gửi từ '.Shipping::name($fees['province']).'. Đơn tới 1kg: cùng tỉnh/thành '
+                .Reply::money($fees['same_province']).', cùng miền '.Reply::money($fees['same_region']).', khác miền '.Reply::money($fees['other_region'])
+                .'. Hàng to, nặng hơn thì mỗi kg thêm '.Reply::money($fees['extra_same_province']).' đến '.Reply::money($fees['extra_other_region']).'.';
+        }
+        if ($fees['free_from']) {
+            $text .= ' Đơn từ '.Reply::money($fees['free_from']).' được '
+                .($fees['free_max'] ? 'giảm phí ship tối đa '.Reply::money($fees['free_max']) : 'miễn phí ship').'.';
+        }
+        $text .= $province ? '' : ' Bạn ở tỉnh nào để mình báo đúng phí?';
         $hotline = ShopSettings::hotline();
         if ($hotline) {
             $text .= ' Muốn hỏi thời gian giao tới chỗ bạn thì gọi hotline '.Reply::phone($hotline).' nhé.';

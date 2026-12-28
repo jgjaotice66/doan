@@ -28,7 +28,7 @@ class ChatbotAccountTest extends TestCase
     {
         parent::setUp();
 
-        config(['shop.hotline' => '0123456789', 'shop.shipping_fee' => 30000]);
+        config(['shop.hotline' => '0123456789', 'shop.shipping' => ['province' => 'hcm', 'same_province' => 20000, 'same_region' => 30000, 'other_region' => 45000]]);
         $this->me = User::factory()->create(['name' => 'Lan']);
     }
 
@@ -46,7 +46,7 @@ class ChatbotAccountTest extends TestCase
             ->assertJsonPath('data.link.to', '/login');
     }
 
-    public function test_cart_lists_items_with_quantity_and_total_including_shipping(): void
+    public function test_cart_lists_items_with_quantity_and_subtotal(): void
     {
         $product = Product::factory()->create(['price' => 200000, 'stock' => 10]);
         CartItem::factory()->create(['user_id' => $this->me->id, 'product_id' => $product->id, 'quantity' => 2]);
@@ -62,7 +62,7 @@ class ChatbotAccountTest extends TestCase
 
         $text = $response->json('data.text');
         $this->assertStringContainsString('2 sản phẩm', $text);
-        $this->assertStringContainsString('430.000đ', $text);
+        $this->assertStringContainsString('400.000đ', $text);
     }
 
     public function test_cart_warns_about_items_that_cannot_be_bought(): void

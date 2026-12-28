@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\Shipping;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -24,26 +25,54 @@ class CartService
     }
 
     /**
-     * Toàn bộ giỏ + tiền. Chỉ dòng mua được mới tính vào tạm tính; giỏ không có gì mua được thì không tính ship.
+     * Toàn bộ giỏ + tạm tính (chỉ dòng mua được). Phí ship xem shippingQuotes().
      *
-     * @return array{items: Collection<int, CartItem>, count: int, subtotal: int, shipping_fee: int, total: int, has_unavailable: bool}
+     * @return array{items: Collection<int, CartItem>, count: int, subtotal: int, has_unavailable: bool, cod_allowed: bool, shipping_weight: int, free_shipping: array{from: int, max: ?int, remaining: int}|null}
      */
     public function summary(User $user): array
     {
         $items = $this->items($user);
-        $available = $items->filter(fn (CartItem $item) => $item->unavailableReason() === null);
-
+        $available = $this->available($items);
         $subtotal = (int) $available->sum('line_total');
-        $shippingFee = $available->isEmpty() ? 0 : (int) config('shop.shipping_fee');
 
         return [
             'items' => $items,
             'count' => (int) $items->sum('quantity'),
             'subtotal' => $subtotal,
-            'shipping_fee' => $shippingFee,
-            'total' => $subtotal + $shippingFee,
             'has_unavailable' => $available->count() !== $items->count(),
+            'cod_allowed' => ! $user->isCodBlocked(),
+            'shipping_weight' => $this->shippingWeight($available),
+            'free_shipping' => Shipping::freeShipping($subtotal),
         ];
+    }
+
+    /**
+     * Phí ship của giỏ này tới từng tỉnh/thành (chỉ tính dòng mua được).
+     *
+     * @return list<array<string, mixed>> xem Shipping::quotes()
+     */
+    public function shippingQuotes(User $user): array
+    {
+        $available = $this->available($this->items($user));
+
+        return Shipping::quotes($this->shippingWeight($available), (int) $available->sum('line_total'));
+    }
+
+    /**
+     * @param  Collection<int, CartItem>  $items
+     */
+    private function shippingWeight(Collection $items): int
+    {
+        return (int) $items->sum(fn (CartItem $item) => $item->product->shippingWeight() * $item->quantity);
+    }
+
+    /**
+     * @param  Collection<int, CartItem>  $items
+     * @return Collection<int, CartItem>
+     */
+    private function available(Collection $items): Collection
+    {
+        return $items->filter(fn (CartItem $item) => $item->unavailableReason() === null);
     }
 
     /**

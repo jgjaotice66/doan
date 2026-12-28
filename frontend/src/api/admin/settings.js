@@ -13,4 +13,6 @@ export const adminSettingsApi = {
   updateLowStock: (threshold) => api.put('/admin/settings/low-stock', { low_stock_threshold: threshold }).then(unwrap),
   /** Số hotline cho nút gọi nổi ở storefront; null = ẩn nút. */
   updateHotline: (hotline) => api.put('/admin/settings/hotline', { hotline: hotline || null }).then(unwrap),
+  /** payload: { province, same_province, same_region, other_region } */
+  updateShipping: (payload) => api.put('/admin/settings/shipping', payload).then(unwrap),
 }

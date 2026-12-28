@@ -39,21 +39,23 @@ Danh sách có phân trang trả về `{ data: [...], meta: { current_page, last
 |---|---|---|
 | GET | `/categories` | Cây danh mục: danh mục gốc kèm `children`, có số sản phẩm đang bán |
 | GET | `/brands` | Danh sách thương hiệu |
-| GET | `/products` | Danh sách sản phẩm đang bán, phân trang; mỗi thẻ có `thumbnail` và `hover_image` (ảnh thứ 2, hiện khi di chuột). Tham số: `q` (tên / SKU; nhiều từ thì phải có đủ các từ, không cần liền nhau), `category` (slug, gồm danh mục con), `brand[]` (slug), `min_age`, `price_min`, `price_max`, `featured`, `sort` = `newest` \| `price_asc` \| `price_desc` \| `best_selling`, `page`, `per_page` |
+| GET | `/products` | Danh sách sản phẩm đang bán, phân trang; mỗi thẻ có `thumbnail` và `hover_image` (ảnh thứ 2, hiện khi di chuột). Tham số: `q` (tên / SKU; nhiều từ thì phải có đủ các từ, không cần liền nhau), `category` (slug, gồm danh mục con), `brand[]` (slug), `min_age`, `gender` = `boy` \| `girl` (kèm cả hàng hợp cả hai), `price_min`, `price_max`, `featured`, `sort` = `newest` \| `price_asc` \| `price_desc` \| `best_selling`, `page`, `per_page` |
 | GET | `/products/{slug}` | Chi tiết sản phẩm: ảnh, danh mục, thương hiệu, tồn kho, sản phẩm liên quan |
 | GET | `/banners` | Banner đang bật, theo thứ tự |
 | GET | `/posts` | Bài viết đã xuất bản, phân trang |
 | GET | `/posts/highlights` | Bài nổi bật (bài ghim, không có thì bài mới nhất) và các bài mới tiếp theo |
 | GET | `/posts/{slug}` | Chi tiết bài viết |
 | GET | `/banks` | Danh sách ngân hàng `{ code, name }` (ô chọn ngân hàng) |
-| GET | `/shop` | Thông tin cửa hàng `{ hotline, return_days, shipping_fee }`: số cho nút gọi nổi (`null` = ẩn nút), số ngày được đổi trả (`RETURN_DAYS`), phí ship (`SHIPPING_FEE`) — dùng cho footer và khối cam kết ở trang sản phẩm |
+| GET | `/shop` | Thông tin cửa hàng `{ hotline, return_days, shipping: { same_province, same_region, other_region, extra_same_province, extra_same_region, extra_other_region, free_from, free_max } }`: số cho nút gọi nổi (`null` = ẩn nút), số ngày được đổi trả (`RETURN_DAYS`), phí ship 3 mức (1kg đầu, `extra_*` = mỗi kg thêm), freeship (`free_from` = `null` là tắt, `free_max` = `null` là không giới hạn) — dùng cho footer và khối cam kết ở trang sản phẩm |
+| GET | `/shipping/provinces` | 34 tỉnh/thành kèm vùng và phí ship của đơn tới 1kg: `[{ code, name, zone: { value, label }, original, discount, fee }]` — ô chọn tỉnh của cửa hàng ở Cài đặt |
 | POST | `/chat` | Chatbot theo kịch bản (không dùng AI). Body `{ message (≤ 500 ký tự), context?, product? }`. Trả `{ intent, text, products[], orders[], link, context, suggestions[] }`. `intent` = `products` | `product_info` | `compare` | `similar` | `ask` | `clarify` | `cart` | `wishlist` | `for_you` | `cancel` | `how_to_order` | `authentic` | `account` | `orders`| `product_info` | `compare` | `similar` | `ask` | `clarify` | `orders` | `returns` | `payment` | `shipping` | `hotline` | `greeting` | `thanks` | `fallback`. Mỗi thẻ sản phẩm có thêm `reason` (VD "Giảm 20% · Chỉ còn 2 cái"). Gửi kèm token thì tra được đơn, giỏ hàng, yêu thích của chính khách và được gợi ý theo lịch sử mua (chỉ đọc, không thay đổi dữ liệu). `product` = slug trang sản phẩm đang mở (để hiểu "cái này"). `context` là trí nhớ bot trả về lần trước, gửi lại nguyên vẹn: bộ lọc, `shown` / `seen` (id vừa hiện / đã xem), `focus` (món đang bàn), `page`, và tư vấn quà `gift` / `ask` (`age` | `gender` | `interest` | `budget`) / `done` (các bước đã trả lời hoặc bỏ qua) / `gender` (`boy` | `girl` | `any`)| `interest` | `budget`) / `gender` (`boy` | `girl`). |\| `orders` \| `returns` \| `payment` \| `shipping` \| `hotline` \| `greeting` \| `thanks` \| `fallback`. Gửi kèm token thì tra được đơn của chính khách; `context` là bộ lọc bot trả về lần trước, gửi lại để hiểu câu nối tiếp ("còn cái rẻ hơn không?"). |
 
 ## 3. Giỏ hàng và yêu thích
 
 | Method | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/cart` | Khách | Các dòng giỏ, tạm tính, phí ship, cờ dòng nào không mua được |
+| GET | `/cart` | Khách | Các dòng giỏ, tạm tính, cờ dòng nào không mua được, `cod_allowed` (`false` = khách bom hàng nhiều lần, chỉ được chuyển khoản), `shipping_weight` (gram), `free_shipping` `{ from, max, remaining }` (`null` = shop tắt freeship) |
+| GET | `/cart/shipping` | Khách | Phí ship của giỏ hiện tại tới từng tỉnh/thành: `original` (phí gốc), `discount` (freeship), `fee` (khách trả) — trang thanh toán |
 | POST | `/cart` | Khách | Thêm (`product_id, quantity`); đã có thì cộng dồn, không vượt tồn kho |
 | PATCH | `/cart/{id}` | Khách | Đổi số lượng |
 | DELETE | `/cart/{id}` | Khách | Xoá dòng |
@@ -106,7 +108,7 @@ Danh sách có phân trang trả về `{ data: [...], meta: { current_page, last
 |---|---|---|
 | GET | `/admin/orders` | Danh sách, lọc `q` (mã / tên / SĐT), `status, payment_method, payment_status, awaiting_payment` |
 | GET | `/admin/orders/{order}` | Chi tiết đơn, các trạng thái được chuyển tiếp |
-| PATCH | `/admin/orders/{order}/status` | Chuyển trạng thái (`status`); huỷ thì hoàn kho, hoàn thành thì ghi `completed_at` |
+| PATCH | `/admin/orders/{order}/status` | Chuyển trạng thái (`status`); huỷ thì hoàn kho, hoàn thành thì ghi `completed_at`. `status = delivery_failed` bắt buộc kèm `reason` (`refused` \| `unreachable` \| `wrong_address` \| `rescheduled` \| `other`), tuỳ chọn `note` |
 | PATCH | `/admin/orders/{order}/payment` | Xác nhận đã nhận tiền chuyển khoản |
 | PATCH | `/admin/orders/{order}/refund` | Ghi nhận đã hoàn tiền cho đơn huỷ sau khi khách đã trả |
 | GET | `/admin/returns` | Danh sách yêu cầu trả hàng, lọc `status, q` |
@@ -133,6 +135,7 @@ Danh sách có phân trang trả về `{ data: [...], meta: { current_page, last
 | PATCH | `/admin/users/{user}/toggle-active` | Khoá / mở khoá (không tự khoá mình); khoá thì thu hồi mọi token |
 | GET / POST | `/admin/banners` | Danh sách / tạo banner (multipart ảnh) |
 | PUT/PATCH / DELETE | `/admin/banners/{banner}` | Sửa / xoá |
+| PATCH | `/admin/users/{user}/unlock-cod` | Mở lại COD cho khách bị khoá vì bom hàng; các lần bom trước không tính nữa |
 | PATCH | `/admin/banners/{banner}/toggle-active` | Bật / tắt |
 | PUT | `/admin/banners/order` | Sắp xếp lại (`ids[]`) |
 | GET / POST | `/admin/posts` | Danh sách (lọc `q`, `status` = `draft` \| `scheduled` \| `published`, `featured`) / tạo bài viết |
@@ -141,4 +144,5 @@ Danh sách có phân trang trả về `{ data: [...], meta: { current_page, last
 | GET | `/admin/settings` | Cài đặt hiện tại: tài khoản nhận tiền, ngưỡng sắp hết hàng chung, danh sách ngân hàng |
 | PUT | `/admin/settings` | Lưu tài khoản nhận tiền (`bank` theo mã VietQR, `account` 6–20 chữ số, `account_name` in hoa không dấu) |
 | PUT | `/admin/settings/low-stock` | Lưu ngưỡng sắp hết hàng chung |
+| PUT | `/admin/settings/shipping` | Lưu tỉnh/thành của cửa hàng, phí 3 mức và freeship (`province`, `same_province`, `same_region`, `other_region`, `extra_same_province`, `extra_same_region`, `extra_other_region`, `free_from`, `free_max`; hai trường cuối gửi `null` để tắt / không giới hạn; mức xa không được rẻ hơn mức gần) |
 | PUT | `/admin/settings/hotline` | Lưu số hotline (`hotline`: số bắt đầu bằng 0, 10–11 số, hoặc tổng đài 1800/1900; bỏ qua khoảng trắng, dấu chấm, gạch ngang; `null` = ẩn nút gọi) |

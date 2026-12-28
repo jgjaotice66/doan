@@ -40,10 +40,10 @@ flowchart LR
         AD4([Xử lý đơn: đổi trạng thái, xác nhận tiền, hoàn tiền])
         AD5([Xử lý yêu cầu trả hàng])
         AD6([Quản lý kho: nhập, điều chỉnh, ngưỡng, lịch sử])
-        AD7([Khoá / mở khoá tài khoản khách])
+        AD7([Khoá / mở khoá tài khoản, mở lại COD])
         AD8([Quản lý banner])
         AD9([Quản lý bài viết NEWS])
-        AD10([Cài đặt: tài khoản nhận tiền, hotline, ngưỡng chung])
+        AD10([Cài đặt: tài khoản nhận tiền, phí ship, hotline, ngưỡng chung])
     end
 
     G --- UC1 & UC2 & UC3 & UC4 & UC5 & UC13 & UC14
@@ -59,7 +59,7 @@ flowchart LR
 | Mã | Use case | Mô tả ngắn |
 |---|---|---|
 | UC1 | Xem trang chủ | Slider banner, sản phẩm nổi bật, hàng mới, danh mục, tin mới. |
-| UC2 | Tìm kiếm và lọc | Tìm theo tên hoặc SKU; lọc theo danh mục (danh mục cha gồm cả danh mục con), thương hiệu, độ tuổi, khoảng giá; sắp xếp mới nhất / giá tăng / giá giảm / bán chạy; phân trang. Bộ lọc nằm trên URL nên chia sẻ được link. |
+| UC2 | Tìm kiếm và lọc | Tìm theo tên hoặc SKU; lọc theo danh mục (danh mục cha gồm cả danh mục con), thương hiệu, giới tính (bé trai / bé gái, kèm hàng hợp cả hai), độ tuổi, khoảng giá; sắp xếp mới nhất / giá tăng / giá giảm / bán chạy; phân trang. Bộ lọc nằm trên URL nên chia sẻ được link. |
 | UC3 | Xem chi tiết sản phẩm | Ảnh, giá (giá gốc gạch ngang nếu đang khuyến mãi), tồn kho, sản phẩm liên quan. Mô tả (chữ + ảnh) nằm dưới, rộng hết khung; mô tả dài được thu gọn kèm nút **Xem thêm / Thu gọn**. |
 | UC4 | Đọc NEWS | Danh sách bài đã xuất bản, bài ghim nổi bật, chi tiết bài. |
 | UC5 | Đăng ký / Đăng nhập | Giới hạn 10 lần mỗi phút. Tài khoản bị khoá không đăng nhập được. |
@@ -125,6 +125,7 @@ flowchart LR
   - Khi đơn **Hoàn thành**: ghi `completed_at`; nếu là COD thì tự đánh dấu đã thanh toán (shipper đã thu tiền).
 - **Thanh toán chuyển khoản:** admin kiểm tra tài khoản ngân hàng, thấy tiền về đúng mã đơn thì bấm **Đã nhận tiền**. Hệ thống không tự kiểm tra giao dịch.
 - **Huỷ:** admin huỷ được khi đơn **Chờ xác nhận** hoặc **Đã xác nhận**; kho được hoàn. Nếu khách đã trả tiền, đơn hiện nhắc **Cần hoàn tiền** cho tới khi admin bấm **Đã hoàn tiền**.
+- **Giao không thành công (bom hàng):** admin bấm **Giao thất bại** và chọn lý do; sau đó **Giao lại** (tối đa 3 lần) hoặc **Hàng đã về kho** (huỷ đơn, cộng lại kho, đơn đã trả tiền thì chuyển sang cần hoàn tiền). Khách bom đủ 2 đơn COD chỉ còn đặt được bằng chuyển khoản, admin mở lại được ở trang Người dùng.
 - **Ngoại lệ:** chuyển sai luồng (VD: Hoàn thành → Đang giao) bị từ chối với thông báo rõ.
 
 ### UC10 / AD5 – Trả hàng và hoàn tiền

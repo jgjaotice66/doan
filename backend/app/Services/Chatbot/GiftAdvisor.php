@@ -14,7 +14,8 @@ use Illuminate\Support\Str;
  * - bước đã bỏ qua ("Sao cũng được") nằm trong `done`, không hỏi lại;
  * - đã biết tuổi thì mỗi bước đều cho xem luôn vài món, câu hỏi chỉ để lọc kỹ hơn.
  *
- * Shop không phân loại hàng theo trai/gái: biết là bé trai hay gái thì chỉ đổi thứ tự gợi ý sở thích, không loại bớt sản phẩm.
+ * Biết là bé trai / gái: bỏ các món dành riêng cho bé kia (products.gender) và xếp loại bé hay thích lên đầu;
+ * khách đã nêu loại hoặc tên cụ thể thì theo ý khách, không lọc theo trai/gái.
  */
 class GiftAdvisor
 {
@@ -204,7 +205,7 @@ class GiftAdvisor
 
     /**
      * Chưa chọn loại → bỏ phụ kiện (không phải món làm quà cho bé); biết bé trai / gái thì xếp các loại bé hay thích lên đầu
-     * (chỉ xếp trước, không loại bớt món nào).
+     * và lọc theo products.gender (ProductSearch::query).
      *
      * @param  array<string, mixed>  $filters
      * @param  array<string, mixed>  $state
@@ -218,7 +219,7 @@ class GiftAdvisor
 
         $order = self::INTEREST_ORDER[$state['gender'] ?? ''] ?? null;
 
-        return [...$filters, 'not_category' => 'phu-kien', 'prefer' => $order ? array_slice($order, 0, 3) : null];
+        return [...$filters, 'gender' => $state['gender'] ?? null, 'not_category' => 'phu-kien', 'prefer' => $order ? array_slice($order, 0, 3) : null];
     }
 
     /**

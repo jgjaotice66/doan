@@ -78,6 +78,11 @@ erDiagram
         int stock
         smallint low_stock_threshold "nullable"
         tinyint min_age "0/3/6/8/14/18"
+        string gender "boy | girl | unisex"
+        int weight "gram, gồm hộp"
+        int length_cm "kích thước hộp, có thể trống"
+        int width_cm
+        int height_cm
         boolean is_featured
         string status "active | hidden"
         timestamp deleted_at "xoá mềm"
@@ -106,14 +111,21 @@ erDiagram
         string recipient_name
         string phone
         string address
+        string province "mã tỉnh/thành, nullable"
         text note
         bigint subtotal
-        bigint shipping_fee
+        bigint shipping_fee "khách trả, đã trừ freeship"
+        bigint shipping_discount "freeship đã giảm"
+        int shipping_weight "gram, null với đơn cũ"
         bigint total
         string payment_method "cod | bank_qr"
         string payment_status "unpaid | paid | refunded"
-        string status "pending | confirmed | shipping | completed | cancelled"
+        string status "pending | confirmed | shipping | delivery_failed | completed | cancelled"
         timestamp completed_at "ngày tính doanh thu"
+        tinyint delivery_attempts "số lần đã giao"
+        string delivery_fail_reason "nullable"
+        string delivery_fail_note "nullable, nội bộ"
+        timestamp delivery_failed_at "nullable"
     }
     order_items {
         bigint id PK

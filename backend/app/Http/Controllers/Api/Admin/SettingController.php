@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateSettingsRequest;
+use App\Support\Shipping;
 use App\Support\ShopSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Cài đặt cửa hàng: tài khoản nhận chuyển khoản (dùng cho QR của mọi đơn chưa thanh toán).
@@ -67,6 +69,45 @@ class SettingController extends Controller
         return $this->response();
     }
 
+    /**
+     * Tỉnh/thành của cửa hàng, phí ship 3 mức (kg đầu + mỗi kg thêm) và freeship. Đơn đã đặt giữ nguyên phí cũ.
+     */
+    public function updateShipping(Request $request): JsonResponse
+    {
+        $fee = ['required', 'integer', 'min:0', 'max:1000000'];
+
+        ShopSettings::updateShipping($request->validate([
+            'province' => ['required', 'string', Rule::in(Shipping::codes())],
+            'same_province' => $fee,
+            'same_region' => [...$fee, 'gte:same_province'],
+            'other_region' => [...$fee, 'gte:same_region'],
+            'extra_same_province' => $fee,
+            'extra_same_region' => [...$fee, 'gte:extra_same_province'],
+            'extra_other_region' => [...$fee, 'gte:extra_same_region'],
+            // Trống = tắt freeship / giảm không giới hạn.
+            'free_from' => ['present', 'nullable', 'integer', 'min:1000', 'max:1000000000'],
+            'free_max' => ['present', 'nullable', 'integer', 'min:1000', 'max:1000000'],
+        ], [
+            'province.required' => 'Vui lòng chọn tỉnh/thành của cửa hàng.',
+            'province.in' => 'Tỉnh/thành không hợp lệ.',
+            'free_from.integer' => 'Mức đơn được freeship phải là số nguyên.',
+            'free_from.min' => 'Mức đơn được freeship tối thiểu 1.000 ₫. Muốn tắt thì để trống.',
+            'free_from.max' => 'Mức đơn được freeship tối đa 1.000.000.000 ₫.',
+            'free_max.integer' => 'Mức giảm tối đa phải là số nguyên.',
+            'free_max.min' => 'Mức giảm tối đa ít nhất 1.000 ₫. Không giới hạn thì để trống.',
+            '*.required' => 'Vui lòng nhập phí ship.',
+            '*.integer' => 'Phí ship phải là số nguyên.',
+            '*.min' => 'Phí ship không được âm.',
+            '*.max' => 'Phí ship tối đa 1.000.000 ₫.',
+            'same_region.gte' => 'Phí cùng miền không được thấp hơn phí cùng tỉnh.',
+            'other_region.gte' => 'Phí khác miền không được thấp hơn phí cùng miền.',
+            'extra_same_region.gte' => 'Phí mỗi kg thêm cùng miền không được thấp hơn cùng tỉnh.',
+            'extra_other_region.gte' => 'Phí mỗi kg thêm khác miền không được thấp hơn cùng miền.',
+        ]));
+
+        return $this->response();
+    }
+
     private function response(): JsonResponse
     {
         return response()->json([
@@ -74,6 +115,7 @@ class SettingController extends Controller
                 ...ShopSettings::bankAccount(),
                 'hotline' => ShopSettings::hotline(),
                 'low_stock_threshold' => ShopSettings::lowStockThreshold(),
+                'shipping' => ShopSettings::shipping(),
                 'banks' => ShopSettings::banks(),
             ],
         ]);

@@ -75,6 +75,48 @@ class ShopSettings
         Cache::forget(self::CACHE_KEY);
     }
 
+    /** Các mức tiền của phí ship. */
+    private const SHIPPING_FEES = [
+        'same_province', 'same_region', 'other_region',
+        'extra_same_province', 'extra_same_region', 'extra_other_region',
+    ];
+
+    /**
+     * Tỉnh/thành của cửa hàng, phí ship từng vùng (kg đầu + mỗi kg thêm) và freeship (xem App\Support\Shipping).
+     * free_from null = tắt freeship; free_max null = giảm không giới hạn.
+     *
+     * @return array{province: string, same_province: int, same_region: int, other_region: int, extra_same_province: int, extra_same_region: int, extra_other_region: int, free_from: ?int, free_max: ?int}
+     */
+    public static function shipping(): array
+    {
+        $fees = [];
+        foreach (self::SHIPPING_FEES as $field) {
+            $fees[$field] = (int) self::get("shipping.{$field}");
+        }
+
+        return [
+            'province' => (string) self::get('shipping.province'),
+            ...$fees,
+            'free_from' => (int) self::get('shipping.free_from') ?: null,
+            'free_max' => (int) self::get('shipping.free_max') ?: null,
+        ];
+    }
+
+    /**
+     * @param  array<string, string|int|null>  $data  cùng các khoá với shipping()
+     */
+    public static function updateShipping(array $data): void
+    {
+        DB::transaction(function () use ($data) {
+            foreach (['province', ...self::SHIPPING_FEES, 'free_from', 'free_max'] as $field) {
+                // Trống lưu thành chuỗi rỗng (không phải null) để không rơi về giá trị trong .env.
+                Setting::updateOrCreate(['key' => "shipping.{$field}"], ['value' => (string) $data[$field]]);
+            }
+        });
+
+        Cache::forget(self::CACHE_KEY);
+    }
+
     public static function updateLowStockThreshold(int $threshold): void
     {
         Setting::updateOrCreate(['key' => 'low_stock_threshold'], ['value' => (string) $threshold]);

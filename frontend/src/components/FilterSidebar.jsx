@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { AGE_GROUPS } from '../features/catalog/useProductFilters'
 import { cn } from '../utils/cn'
-import { ageLabel } from '../utils/product'
+import { ageLabel, GENDER_LABELS } from '../utils/product'
 import Button from './ui/Button'
 import Skeleton from './ui/Skeleton'
 
@@ -104,7 +104,7 @@ function PriceRangeForm({ min, max, onApply }) {
 }
 
 /**
- * Bộ lọc sản phẩm: danh mục · thương hiệu · độ tuổi · giá · nổi bật.
+ * Bộ lọc sản phẩm: danh mục · thương hiệu · giới tính · độ tuổi · giá · nổi bật.
  * Mọi thay đổi đi thẳng lên URL qua setFilters.
  */
 export default function FilterSidebar({ filters, setFilters, categories, brands, isPending }) {
@@ -145,6 +145,25 @@ export default function FilterSidebar({ filters, setFilters, categories, brands,
             </li>
           ))}
         </ul>
+      </Group>
+
+      <Group title="Giới tính">
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(GENDER_LABELS).map(([value, label]) => (
+            <label key={value} className={chipClass}>
+              <input
+                type="radio"
+                name={`${uid}-gender`}
+                className="sr-only"
+                checked={filters.gender === value}
+                onChange={() => setFilters({ gender: value })}
+                onClick={() => filters.gender === value && setFilters({ gender: '' })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted">Gồm cả món hợp cho cả bé trai và bé gái.</p>
       </Group>
 
       <Group title="Độ tuổi">

@@ -242,6 +242,8 @@ export default function ProductDetailPage() {
                 )}
                 <dt className="text-muted">Độ tuổi</dt>
                 <dd className="font-medium text-fg">{ageLabel(product.min_age)}</dd>
+                <dt className="text-muted">Phù hợp</dt>
+                <dd className="font-medium text-fg">{product.gender.label}</dd>
               </dl>
             </div>
           </div>

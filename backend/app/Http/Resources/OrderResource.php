@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Order;
+use App\Support\Shipping;
 use App\Support\VietQr;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -31,11 +32,24 @@ class OrderResource extends JsonResource
             'payment_status' => ['value' => $this->payment_status->value, 'label' => $this->payment_status->label()],
             'recipient_name' => $this->recipient_name,
             'phone' => $this->phone,
-            'address' => $this->address,
+            'address' => $this->fullAddress(),
+            'province' => $this->province ? ['code' => $this->province, 'name' => Shipping::name($this->province)] : null,
             'note' => $this->note,
             'subtotal' => $this->subtotal,
+            // shipping_fee = khách trả; phí gốc = shipping_fee + shipping_discount (freeship).
             'shipping_fee' => $this->shipping_fee,
+            'shipping_discount' => (int) $this->shipping_discount,
+            'shipping_weight' => $this->shipping_weight,
             'total' => $this->total,
+            // Số lần đã giao + lý do lần giao thất bại gần nhất (null nếu chưa từng thất bại).
+            'delivery' => [
+                'attempts' => (int) $this->delivery_attempts,
+                'max_attempts' => Order::MAX_DELIVERY_ATTEMPTS,
+                'fail_reason' => $this->delivery_fail_reason
+                    ? ['value' => $this->delivery_fail_reason->value, 'label' => $this->delivery_fail_reason->label()]
+                    : null,
+                'failed_at' => $this->delivery_failed_at,
+            ],
             'item_count' => $this->whenLoaded('items', fn () => (int) $this->items->sum('quantity')),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(
                 fn ($item) => (new OrderItemResource($item))->returnable($withReturns ? max(0, $item->quantity - ($returned[$item->id] ?? 0)) : null),

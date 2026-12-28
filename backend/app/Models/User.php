@@ -3,10 +3,14 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\DeliveryFailReason;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +37,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'cod_unlocked_at' => 'datetime',
         ];
     }
 
@@ -47,6 +52,29 @@ class User extends Authenticatable
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Đơn COD khách đã "bom": giao tới mà từ chối / không liên lạc được, hàng phải về kho.
+     *
+     * @return HasMany<Order, $this>
+     */
+    public function failedCodOrders(): HasMany
+    {
+        return $this->orders()
+            ->where('status', OrderStatus::Cancelled)
+            ->where('payment_method', PaymentMethod::Cod)
+            ->whereIn('delivery_fail_reason', DeliveryFailReason::customerFault());
+    }
+
+    /**
+     * Bom đủ số lần (shop.cod_max_failed) thì chỉ được chuyển khoản. Admin mở lại → chỉ đếm các lần sau mốc đó.
+     */
+    public function isCodBlocked(): bool
+    {
+        return $this->failedCodOrders()
+            ->when($this->cod_unlocked_at, fn (Builder $q, $since) => $q->where('delivery_failed_at', '>', $since))
+            ->count() >= (int) config('shop.cod_max_failed');
     }
 
     /**

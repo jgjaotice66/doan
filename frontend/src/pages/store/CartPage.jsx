@@ -1,4 +1,4 @@
-import { ImageBroken, ShoppingCartSimple, Trash, WarningCircle } from '@phosphor-icons/react'
+import { ImageBroken, ShoppingCartSimple, Trash, Truck, WarningCircle } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { getErrorMessage } from '../../api/client'
@@ -144,6 +144,35 @@ function CartLine({ item }) {
   )
 }
 
+/** Còn thiếu bao nhiêu để được freeship; đủ rồi thì báo được giảm gì. */
+function FreeShippingHint({ freeShipping }) {
+  const { from, max, remaining } = freeShipping
+  const benefit = max ? `giảm tới ${formatVND(max)} phí ship` : 'miễn phí ship'
+  const percent = Math.min(100, Math.floor(((from - remaining) / from) * 100))
+
+  return (
+    <div className="space-y-2 rounded-control border border-line bg-raised p-3 text-sm">
+      <p className="flex gap-2 text-fg" role="status">
+        <Truck aria-hidden weight="fill" className="mt-0.5 size-4 shrink-0 text-primary" />
+        <span>
+          {remaining > 0 ? (
+            <>
+              Mua thêm <strong className="tabular">{formatVND(remaining)}</strong> để được {benefit}.
+            </>
+          ) : (
+            <>Đơn này được {benefit}.</>
+          )}
+        </span>
+      </p>
+      {remaining > 0 && (
+        <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Summary({ cart }) {
   const canCheckout = cart.items.length > 0 && !cart.has_unavailable
 
@@ -151,21 +180,15 @@ function Summary({ cart }) {
     <Card className="space-y-4 p-5 lg:sticky lg:top-24">
       <h2 className="text-lg font-bold">Tóm tắt đơn hàng</h2>
       <dl className="space-y-2 text-sm">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted">Tạm tính</dt>
-          <dd className="font-semibold tabular">{formatVND(cart.subtotal)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted">Phí vận chuyển</dt>
-          <dd className="font-semibold tabular">{formatVND(cart.shipping_fee)}</dd>
-        </div>
-        <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3">
-          <dt className="font-semibold">Tổng cộng</dt>
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="font-semibold">Tạm tính</dt>
           <dd className="text-2xl font-bold text-primary tabular" aria-live="polite">
-            {formatVND(cart.total)}
+            {formatVND(cart.subtotal)}
           </dd>
         </div>
       </dl>
+      <p className="border-t border-line pt-3 text-sm text-muted">Phí vận chuyển tính theo tỉnh/thành nhận hàng và cân nặng ở bước thanh toán.</p>
+      {cart.free_shipping && cart.subtotal > 0 && <FreeShippingHint freeShipping={cart.free_shipping} />}
 
       {cart.has_unavailable && (
         <p className="flex gap-2 rounded-control border border-danger/30 bg-danger/5 p-3 text-sm text-danger" role="alert">

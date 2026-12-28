@@ -1,18 +1,19 @@
 import { Bank, Money, ShoppingCartSimple, WarningCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { getErrorMessage, getFieldErrors } from '../../api/client'
 import ErrorState from '../../components/ErrorState'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Input from '../../components/ui/Input'
+import Select from '../../components/ui/Select'
 import Skeleton from '../../components/ui/Skeleton'
-import { useCart } from '../../features/cart/queries'
+import { useCart, useCartShipping } from '../../features/cart/queries'
 import { usePlaceOrder } from '../../features/orders/queries'
 import { useAuthStore } from '../../stores/authStore'
 import { cn } from '../../utils/cn'
-import { formatVND } from '../../utils/format'
+import { formatVND, formatWeight } from '../../utils/format'
 
 const PAYMENT_METHODS = [
   {
@@ -29,7 +30,7 @@ const PAYMENT_METHODS = [
   },
 ]
 
-const FORM_FIELDS = ['recipient_name', 'phone', 'address', 'note', 'payment_method']
+const FORM_FIELDS = ['recipient_name', 'phone', 'province', 'address', 'note', 'payment_method']
 
 /**
  * Lỗi nghiệp vụ khi đặt (hết hàng, giỏ trống) — không gắn được vào ô nào nên hiện thành khối riêng.
@@ -53,11 +54,17 @@ function OrderProblems({ problems }) {
   )
 }
 
-function PaymentOptions({ register, error }) {
+function PaymentOptions({ register, error, codAllowed }) {
   return (
     <fieldset className="space-y-3">
       <legend className="mb-3 text-lg font-bold">Phương thức thanh toán</legend>
-      {PAYMENT_METHODS.map(({ value, label, description, icon: Icon }) => (
+      {!codAllowed && (
+        <p className="flex gap-2 rounded-control border border-line bg-raised p-3 text-sm text-fg" role="note">
+          <WarningCircle aria-hidden weight="fill" className="mt-0.5 size-4 shrink-0 text-danger" />
+          Tài khoản có nhiều đơn COD không nhận hàng nên tạm thời chỉ đặt được bằng chuyển khoản. Liên hệ cửa hàng nếu bạn cần mở lại.
+        </p>
+      )}
+      {PAYMENT_METHODS.filter(({ value }) => codAllowed || value !== 'cod').map(({ value, label, description, icon: Icon }) => (
         <label
           key={value}
           className={cn(
@@ -88,7 +95,8 @@ function PaymentOptions({ register, error }) {
   )
 }
 
-function OrderSummary({ cart, isPending }) {
+/** quote = tỉnh/thành đang chọn kèm phí; chưa chọn thì chưa có tổng cuối. */
+function OrderSummary({ cart, quote, isPending }) {
   return (
     <Card className="space-y-4 p-5 lg:sticky lg:top-24">
       <h2 className="text-lg font-bold">
@@ -118,12 +126,26 @@ function OrderSummary({ cart, isPending }) {
           <dd className="font-semibold tabular">{formatVND(cart.subtotal)}</dd>
         </div>
         <div className="flex justify-between gap-4">
-          <dt className="text-muted">Phí vận chuyển</dt>
-          <dd className="font-semibold tabular">{formatVND(cart.shipping_fee)}</dd>
+          <dt className="text-muted">
+            Phí vận chuyển
+            {quote && <span className="block text-xs">{quote.name} · {quote.zone.label.toLowerCase()} · {formatWeight(cart.shipping_weight)}</span>}
+          </dt>
+          <dd className={cn('text-right tabular', quote ? 'font-semibold' : 'text-muted')} aria-live="polite">
+            {quote ? formatVND(quote.original) : 'Chọn tỉnh/thành'}
+          </dd>
         </div>
+        {quote?.discount > 0 && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">
+              Giảm phí vận chuyển
+              {quote.fee === 0 && <span className="block text-xs">Đơn được miễn phí ship</span>}
+            </dt>
+            <dd className="text-right font-semibold text-success tabular">−{formatVND(quote.discount)}</dd>
+          </div>
+        )}
         <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3">
-          <dt className="font-semibold">Tổng cộng</dt>
-          <dd className="text-2xl font-bold text-primary tabular">{formatVND(cart.total)}</dd>
+          <dt className="font-semibold">{quote ? 'Tổng cộng' : 'Tổng (chưa gồm ship)'}</dt>
+          <dd className="text-2xl font-bold text-primary tabular">{formatVND(cart.subtotal + (quote?.fee ?? 0))}</dd>
         </div>
       </dl>
 
@@ -140,9 +162,11 @@ function CheckoutForm({ cart }) {
   const user = useAuthStore((s) => s.user)
   const navigate = useNavigate()
   const placeOrder = usePlaceOrder()
+  const provinces = useCartShipping(cart)
   const [problems, setProblems] = useState([])
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -150,11 +174,14 @@ function CheckoutForm({ cart }) {
     defaultValues: {
       recipient_name: user?.name ?? '',
       phone: user?.phone ?? '',
+      province: '',
       address: '',
       note: '',
-      payment_method: 'cod',
+      payment_method: cart.cod_allowed ? 'cod' : 'bank_qr',
     },
   })
+  const province = useWatch({ control, name: 'province' })
+  const quote = provinces.data?.find((p) => p.code === province)
 
   const onSubmit = (values) => {
     // isPending đã khoá nút; chặn thêm trường hợp Enter liên tục trong ô nhập.
@@ -210,10 +237,25 @@ function CheckoutForm({ cart }) {
               })}
             />
           </div>
+          <Select
+            label="Tỉnh/thành *"
+            autoComplete="address-level1"
+            disabled={provinces.isPending}
+            hint={quote ? `Phí vận chuyển ${quote.fee === 0 ? 'miễn phí' : formatVND(quote.fee)} (${quote.zone.label.toLowerCase()}).` : 'Phí vận chuyển tính theo nơi nhận và cân nặng đơn hàng.'}
+            error={errors.province?.message ?? (provinces.error ? 'Không tải được danh sách tỉnh/thành. Vui lòng tải lại trang.' : undefined)}
+            {...register('province', { required: 'Vui lòng chọn tỉnh/thành nhận hàng.' })}
+          >
+            <option value="">{provinces.isPending ? 'Đang tải…' : 'Chọn tỉnh/thành'}</option>
+            {provinces.data?.map((p) => (
+              <option key={p.code} value={p.code}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
           <Input
             label="Địa chỉ nhận hàng *"
             autoComplete="street-address"
-            placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
+            placeholder="Số nhà, đường, phường/xã"
             error={errors.address?.message}
             {...register('address', {
               required: 'Vui lòng nhập địa chỉ nhận hàng.',
@@ -241,11 +283,11 @@ function CheckoutForm({ cart }) {
         </Card>
 
         <Card className="p-5">
-          <PaymentOptions register={register} error={errors.payment_method?.message} />
+          <PaymentOptions register={register} error={errors.payment_method?.message} codAllowed={cart.cod_allowed} />
         </Card>
       </form>
 
-      <OrderSummary cart={cart} isPending={placeOrder.isPending} />
+      <OrderSummary cart={cart} quote={quote} isPending={placeOrder.isPending} />
     </div>
   )
 }

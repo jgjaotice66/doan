@@ -3,6 +3,7 @@
 namespace App\Queries;
 
 use App\Enums\OrderStatus;
+use App\Enums\ProductGender;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -42,6 +43,8 @@ class ProductFilter
                 $q->whereHas('brand', fn (Builder $b) => $b->whereIn('slug', $slugs));
             })
             ->when(isset($filters['min_age']), fn (Builder $q) => $q->where('min_age', $filters['min_age']))
+            // Lọc bé trai / bé gái luôn kèm hàng hợp cả hai.
+            ->when($filters['gender'] ?? null, fn (Builder $q, string $gender) => $q->whereIn('gender', [$gender, ProductGender::Unisex]))
             ->when(isset($filters['price_min']), fn (Builder $q) => $q->whereRaw(self::FINAL_PRICE.' >= ?', [$filters['price_min']]))
             ->when(isset($filters['price_max']), fn (Builder $q) => $q->whereRaw(self::FINAL_PRICE.' <= ?', [$filters['price_max']]))
             ->when(! empty($filters['featured']), fn (Builder $q) => $q->where('is_featured', true));

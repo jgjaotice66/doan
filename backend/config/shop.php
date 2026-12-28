@@ -8,9 +8,27 @@ return [
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
     /*
-    | Phí vận chuyển cố định cho mỗi đơn (VND).
+    | Phí vận chuyển theo vùng và cân nặng (VND), so với tỉnh/thành của cửa hàng (mã trong config/provinces.php).
+    | Admin sửa được ở "Cài đặt cửa hàng" (giá trị đã lưu ưu tiên hơn .env).
     */
-    'shipping_fee' => (int) env('SHIPPING_FEE', 30000),
+    'shipping' => [
+        'province' => env('SHOP_PROVINCE', 'hcm'),
+        'same_province' => (int) env('SHIPPING_FEE_SAME_PROVINCE', 20000),
+        'same_region' => (int) env('SHIPPING_FEE_SAME_REGION', 30000),
+        'other_region' => (int) env('SHIPPING_FEE_OTHER_REGION', 45000),
+        // Phí trên gồm 1kg đầu; mỗi kg tiếp theo (làm tròn lên) cộng thêm:
+        'extra_same_province' => (int) env('SHIPPING_EXTRA_SAME_PROVINCE', 5000),
+        'extra_same_region' => (int) env('SHIPPING_EXTRA_SAME_REGION', 7000),
+        'extra_other_region' => (int) env('SHIPPING_EXTRA_OTHER_REGION', 10000),
+        // Freeship cho đơn có tiền hàng từ mức này (trống = tắt), giảm tối đa bao nhiêu phí ship (trống = không giới hạn).
+        'free_from' => env('FREE_SHIPPING_FROM', 2000000),
+        'free_max' => env('FREE_SHIPPING_MAX', 50000),
+    ],
+
+    /*
+    | Khách bom từ chừng này đơn COD thì chỉ được đặt bằng chuyển khoản (admin mở lại được).
+    */
+    'cod_max_failed' => (int) env('COD_MAX_FAILED', 2),
 
     /*
     | Sản phẩm có tồn kho <= ngưỡng này được coi là sắp hết hàng.

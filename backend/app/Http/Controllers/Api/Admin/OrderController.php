@@ -73,11 +73,11 @@ class OrderController extends Controller
     }
 
     /**
-     * Chuyển sang trạng thái kế tiếp; huỷ thì hoàn kho. Sai luồng → 422.
+     * Chuyển sang trạng thái kế tiếp; huỷ thì hoàn kho; giao thất bại thì kèm reason + note. Sai luồng → 422.
      */
     public function updateStatus(UpdateOrderStatusRequest $request, Order $order): AdminOrderResource
     {
-        $this->orders->changeStatus($order, $request->status(), $request->user());
+        $this->orders->changeStatus($order, $request->status(), $request->user(), $request->failReason(), $request->validated('note'));
 
         return $this->resource($order);
     }

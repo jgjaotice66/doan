@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\DeliveryFailReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -10,6 +11,7 @@ use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\Shipping;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,7 +27,7 @@ class OrderService
      * Tạo đơn từ giỏ hàng. Toàn bộ chạy trong 1 transaction: lỗi ở bất kỳ bước nào
      * thì không tạo đơn, không trừ kho, giỏ giữ nguyên.
      *
-     * @param  array{recipient_name: string, phone: string, address: string, note?: ?string, payment_method: string}  $data
+     * @param  array{recipient_name: string, phone: string, address: string, province: string, note?: ?string, payment_method: string}  $data
      *
      * @throws ValidationException giỏ trống hoặc có sản phẩm không mua được
      */
@@ -36,6 +38,13 @@ class OrderService
 
             if ($items->isEmpty()) {
                 throw ValidationException::withMessages(['cart' => 'Giỏ hàng đang trống.']);
+            }
+
+            $method = PaymentMethod::from($data['payment_method']);
+            if ($method === PaymentMethod::Cod && $user->isCodBlocked()) {
+                throw ValidationException::withMessages([
+                    'payment_method' => 'Tài khoản có nhiều đơn COD không nhận hàng nên tạm thời chỉ đặt được bằng chuyển khoản.',
+                ]);
             }
 
             // Khoá các dòng sản phẩm tới hết transaction: 2 người cùng mua món cuối thì chỉ 1 người được.
@@ -50,18 +59,22 @@ class OrderService
             $this->ensurePurchasable($items, $products);
 
             $subtotal = $items->sum(fn (CartItem $item) => $item->product->final_price * $item->quantity);
-            $shippingFee = (int) config('shop.shipping_fee');
+            $weight = $items->sum(fn (CartItem $item) => $item->product->shippingWeight() * $item->quantity);
+            $shipping = Shipping::quote($data['province'], $weight, $subtotal);
 
             $order = $user->orders()->create([
                 'code' => $this->generateCode(),
                 'recipient_name' => $data['recipient_name'],
                 'phone' => $data['phone'],
                 'address' => $data['address'],
+                'province' => $data['province'],
                 'note' => $data['note'] ?? null,
                 'subtotal' => $subtotal,
-                'shipping_fee' => $shippingFee,
-                'total' => $subtotal + $shippingFee,
-                'payment_method' => PaymentMethod::from($data['payment_method']),
+                'shipping_fee' => $shipping['fee'],
+                'shipping_discount' => $shipping['discount'],
+                'shipping_weight' => $weight,
+                'total' => $subtotal + $shipping['fee'],
+                'payment_method' => $method,
                 'payment_status' => PaymentStatus::Unpaid,
                 'status' => OrderStatus::Pending,
             ]);
@@ -87,25 +100,39 @@ class OrderService
     /**
      * Chuyển trạng thái đơn theo OrderStatus::allowedNext(). Dùng chung cho khách (huỷ) và admin (task 30).
      *   - Huỷ → hoàn kho từng dòng (reason = cancel).
+     *   - Đang giao → tính thêm 1 lần giao.
+     *   - Giao thất bại → ghi lý do; kho CHƯA hoàn vì hàng còn ở shipper. Hàng về tới kho thì admin huỷ đơn.
      *   - Hoàn thành + COD → tự đánh dấu đã thanh toán (shipper đã thu tiền).
      *
      * @throws ValidationException chuyển sai luồng
      */
-    public function changeStatus(Order $order, OrderStatus $to, User $actor): Order
+    public function changeStatus(Order $order, OrderStatus $to, User $actor, ?DeliveryFailReason $reason = null, ?string $note = null): Order
     {
-        return DB::transaction(function () use ($order, $to, $actor) {
+        return DB::transaction(function () use ($order, $to, $actor, $reason, $note) {
             // Khoá lại dòng đơn và đọc trạng thái mới nhất: bấm huỷ 2 lần (hoặc khách + admin cùng huỷ)
             // thì lần sau thấy đơn đã huỷ và bị từ chối → kho không bị hoàn 2 lần.
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if (! $locked->status->canTransitionTo($to)) {
+            if (! in_array($to, $locked->allowedNext(), true)) {
                 throw ValidationException::withMessages([
-                    'status' => "Không thể chuyển đơn từ “{$locked->status->label()}” sang “{$to->label()}”.",
+                    'status' => $locked->status->canTransitionTo($to)
+                        ? 'Đã giao '.Order::MAX_DELIVERY_ATTEMPTS.' lần, không giao lại được nữa. Hãy nhận hàng về kho.'
+                        : "Không thể chuyển đơn từ “{$locked->status->label()}” sang “{$to->label()}”.",
                 ]);
             }
 
             if ($to === OrderStatus::Cancelled) {
                 $this->restock($locked, $actor);
+            }
+
+            if ($to === OrderStatus::Shipping) {
+                $locked->delivery_attempts++;
+            }
+            if ($to === OrderStatus::DeliveryFailed) {
+                if (! $reason) {
+                    throw ValidationException::withMessages(['reason' => 'Vui lòng chọn lý do giao thất bại.']);
+                }
+                $locked->fill(['delivery_fail_reason' => $reason, 'delivery_fail_note' => $note, 'delivery_failed_at' => now()]);
             }
 
             $locked->status = $to;

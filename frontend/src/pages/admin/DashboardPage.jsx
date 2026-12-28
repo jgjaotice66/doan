@@ -39,11 +39,11 @@ import { useTheme } from '../../utils/theme'
 const CHART_COLORS = {
   light: {
     series: '#2a78d6',
-    status: { pending: '#eda100', confirmed: '#2a78d6', shipping: '#eb6834', completed: '#1baf7a', cancelled: '#a8a8a8' },
+    status: { pending: '#eda100', confirmed: '#2a78d6', shipping: '#eb6834', delivery_failed: '#4a3aa7', completed: '#1baf7a', cancelled: '#a8a8a8' },
   },
   dark: {
     series: '#3987e5',
-    status: { pending: '#c98500', confirmed: '#3987e5', shipping: '#d95926', completed: '#199e70', cancelled: '#6b7280' },
+    status: { pending: '#c98500', confirmed: '#3987e5', shipping: '#d95926', delivery_failed: '#9085e9', completed: '#199e70', cancelled: '#6b7280' },
   },
 }
 
@@ -59,9 +59,9 @@ const TABULAR = { fontVariantNumeric: 'tabular-nums' }
 /** Nhãn trục tiền gọn: 1500000 → "1,5 tr". */
 function compactVND(value) {
   const n = Number(value)
-  if (n >= 1e9) return `${+(n / 1e9).toFixed(1)} tỷ`.replace('.', ',')
-  if (n >= 1e6) return `${+(n / 1e6).toFixed(1)} tr`.replace('.', ',')
-  if (n >= 1e3) return `${Math.round(n / 1e3)}k`
+  if (Math.abs(n) >= 1e9) return `${+(n / 1e9).toFixed(1)} tỷ`.replace('.', ',')
+  if (Math.abs(n) >= 1e6) return `${+(n / 1e6).toFixed(1)} tr`.replace('.', ',')
+  if (Math.abs(n) >= 1e3) return `${Math.round(n / 1e3)}k`
   return String(n)
 }
 
@@ -143,11 +143,14 @@ function PageHeader({ pendingOrders }) {
 /** Đường xu hướng mini (SVG tự vẽ, không cần thư viện); chỉ trang trí cho thẻ — số chính xác nằm ở biểu đồ lớn. */
 function Sparkline({ values, color, width = 120, height = 36 }) {
   if (values.length < 2) return null
+  // Ngày hoàn tiền nhiều hơn bán thì doanh thu âm → trục phải tính cả số âm, không thì nét vẽ tràn khỏi thẻ.
+  const min = Math.min(0, ...values)
   const max = Math.max(1, ...values)
+  const toY = (v) => height - 3 - ((v - min) / (max - min)) * (height - 6)
   const step = width / (values.length - 1)
-  const points = values.map((v, i) => [i * step, height - 3 - (v / max) * (height - 6)])
+  const points = values.map((v, i) => [i * step, toY(v)])
   const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
-  const area = `${line} L${width},${height} L0,${height} Z`
+  const area = `${line} L${width},${toY(0)} L0,${toY(0)} Z`
   const [lastX, lastY] = points[points.length - 1]
 
   return (
@@ -363,7 +366,7 @@ function RevenueChart({ points }) {
           gridStrokeOpacity: 1,
         },
       }}
-      scale={{ y: { nice: true, domainMin: 0 } }}
+      scale={{ y: { nice: true, domainMin: Math.min(0, ...points.map((p) => p.revenue)) } }}
       tooltip={{
         title: 'label',
         items: [

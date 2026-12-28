@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProductGender;
 use App\Enums\ProductStatus;
 use App\Support\ShopSettings;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,7 +19,8 @@ use Illuminate\Validation\Rules\Exists;
 
 #[Fillable([
     'category_id', 'brand_id', 'name', 'slug', 'sku', 'description',
-    'price', 'sale_price', 'stock', 'low_stock_threshold', 'min_age', 'is_featured', 'status',
+    'price', 'sale_price', 'stock', 'low_stock_threshold', 'min_age', 'gender',
+    'weight', 'length_cm', 'width_cm', 'height_cm', 'is_featured', 'status',
 ])]
 class Product extends Model
 {
@@ -28,6 +30,16 @@ class Product extends Model
      * Các mốc độ tuổi hợp lệ cho cột min_age.
      */
     public const AGE_GROUPS = [0, 3, 6, 8, 14, 18];
+
+    /**
+     * Giá trị mặc định khi tạo mà không chọn (khớp mặc định của cột).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['gender' => 'unisex', 'weight' => 500];
+
+    /** Hộp to mà nhẹ: cân quy đổi (kg) = dài × rộng × cao (cm) / 5000, như các hãng vận chuyển. */
+    private const VOLUMETRIC_DIVISOR = 5000;
 
     /**
      * @return array<string, string>
@@ -40,6 +52,11 @@ class Product extends Model
             'stock' => 'integer',
             'low_stock_threshold' => 'integer',
             'min_age' => 'integer',
+            'gender' => ProductGender::class,
+            'weight' => 'integer',
+            'length_cm' => 'integer',
+            'width_cm' => 'integer',
+            'height_cm' => 'integer',
             'is_featured' => 'boolean',
             'status' => ProductStatus::class,
         ];
@@ -61,6 +78,16 @@ class Product extends Model
     protected function finalPrice(): Attribute
     {
         return Attribute::get(fn (): int => $this->sale_price ?? $this->price);
+    }
+
+    /**
+     * Cân nặng tính phí ship (gram): số lớn hơn giữa cân thật và cân quy đổi từ kích thước hộp.
+     */
+    public function shippingWeight(): int
+    {
+        $volumetric = $this->length_cm * $this->width_cm * $this->height_cm * 1000 / self::VOLUMETRIC_DIVISOR;
+
+        return max($this->weight, (int) ceil($volumetric));
     }
 
     /**

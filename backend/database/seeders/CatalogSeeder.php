@@ -117,6 +117,96 @@ class CatalogSeeder extends Seeder
     ];
 
     /**
+     * Món hướng tới riêng bé trai / bé gái (slug). Không có trong danh sách = hợp cả hai.
+     *
+     * @var array<string, list<string>>
+     */
+    public const GENDERS = [
+        'boy' => [
+            'iron-man-mark-lxxxv-16', 'spider-man-no-way-home-16', 'batman-the-dark-knight-16', 'marvel-legends-captain-america',
+            'marvel-legends-thor-love-and-thunder', 'star-wars-black-series-darth-vader', 'masters-of-the-universe-he-man', 'dc-multiverse-superman',
+            'hg-1144-rx-78-2-gundam', 'rg-1144-unicorn-gundam', 'mg-1100-freedom-gundam-20', 'pg-unleashed-160-rx-78-2',
+            'mgex-1100-strike-freedom', 'sd-gundam-cross-silhouette-wing-zero', 'lego-technic-lamborghini-sian-fkp-37',
+            'tomica-no1-nissan-gt-r', 'tomica-premium-honda-nsx', 'tomica-toyota-supra-a90', 'hot-wheels-bo-5-xe-mainline',
+            'hot-wheels-track-builder', 'tamiya-124-porsche-911-gt3', 'tamiya-mini-4wd-avante-mkiii',
+            'funko-pop-iron-man-endgame', 'funko-pop-batman-85th', 'shfiguarts-son-goku-ultra-instinct',
+        ],
+        'girl' => [
+            'frame-arms-girl-stylet', 'lego-icons-bonsai-tree', 'funko-pop-stranger-things-eleven',
+            'nendoroid-hatsune-miku', 'pop-up-parade-frieren', 'bishoujo-asuka-langley',
+        ],
+    ];
+
+    /**
+     * Cân nặng (gram, gồm hộp) và kích thước hộp dài × rộng × cao (cm) theo tên sản phẩm.
+     * Số ước lượng để demo phí ship, không phải số của nhà sản xuất. Món rất nhỏ thì bỏ kích thước.
+     *
+     * @var array<string, array{0: int, 1?: int, 2?: int, 3?: int}>
+     */
+    public const PACKAGES = [
+        'Iron Man Mark LXXXV 1/6' => [3200, 40, 30, 18],
+        'Spider-Man No Way Home 1/6' => [1800, 36, 26, 12],
+        'Batman The Dark Knight 1/6' => [2200, 38, 28, 14],
+        'Marvel Legends Captain America' => [400, 27, 17, 7],
+        'Marvel Legends Thor Love and Thunder' => [420, 27, 17, 7],
+        'Star Wars Black Series Darth Vader' => [420, 25, 14, 7],
+        'Masters of the Universe He-Man' => [350, 27, 19, 6],
+        'DC Multiverse Superman' => [400, 27, 20, 7],
+        'HG 1/144 RX-78-2 Gundam' => [350, 30, 19, 6],
+        'RG 1/144 Unicorn Gundam' => [600, 31, 20, 8],
+        'MG 1/100 Freedom Gundam 2.0' => [1000, 39, 31, 9],
+        'PG Unleashed 1/60 RX-78-2' => [4200, 58, 42, 16],
+        'HG 1/144 Gundam Aerial' => [380, 30, 19, 6],
+        'MGEX 1/100 Strike Freedom' => [2000, 48, 31, 12],
+        'SD Gundam Cross Silhouette Wing Zero' => [250, 24, 16, 6],
+        'Frame Arms Girl Stylet' => [600, 31, 20, 8],
+        'LEGO Technic Lamborghini Sián FKP 37' => [5200, 55, 38, 14],
+        'LEGO Star Wars Millennium Falcon' => [2400, 58, 38, 9],
+        'LEGO Harry Potter Hogwarts Castle' => [2600, 58, 38, 10],
+        'LEGO City Trạm cứu hoả' => [1400, 48, 28, 7],
+        'LEGO Ideas Tree House' => [4000, 58, 38, 12],
+        'LEGO Classic Hộp gạch sáng tạo' => [1500, 37, 18, 18],
+        'LEGO Duplo Chuyến tàu số' => [900, 38, 26, 9],
+        'LEGO Icons Bonsai Tree' => [1100, 38, 26, 9],
+        'Tomica No.1 Nissan GT-R' => [80],
+        'Tomica Premium Honda NSX' => [90],
+        'Tomica Toyota Supra A90' => [80],
+        'Hot Wheels Bộ 5 xe Mainline' => [300, 28, 16, 4],
+        'Hot Wheels Track Builder' => [1300, 46, 30, 10],
+        'Tamiya 1/24 Porsche 911 GT3' => [600, 38, 24, 8],
+        'Tamiya Mini 4WD Avante Mk.III' => [250, 20, 13, 6],
+        'Funko Pop! Baby Yoda Grogu' => [250, 16, 12, 9],
+        'Funko Pop! Iron Man Endgame' => [250, 16, 12, 9],
+        'Funko Pop! Pikachu' => [250, 16, 12, 9],
+        'Funko Pop! Harry Potter' => [250, 16, 12, 9],
+        'Funko Pop! Naruto Uzumaki' => [250, 16, 12, 9],
+        'Funko Pop! Stranger Things Eleven' => [250, 16, 12, 9],
+        'Funko Pop! Batman 85th' => [250, 16, 12, 9],
+        'Nendoroid Hatsune Miku' => [350, 19, 16, 11],
+        'Nendoroid Gojo Satoru' => [350, 19, 16, 11],
+        'Pop Up Parade Frieren' => [450, 22, 15, 12],
+        'figma Link Tears of the Kingdom' => [400, 22, 17, 8],
+        'ARTFX J Monkey D. Luffy' => [1200, 30, 25, 20],
+        'S.H.Figuarts Son Goku Ultra Instinct' => [400, 22, 17, 8],
+        'Ichiban Kuji Roronoa Zoro' => [700, 26, 18, 14],
+        'Bishoujo Asuka Langley' => [900, 30, 20, 18],
+        'Monopoly Classic' => [1100, 40, 27, 5],
+        'Cờ tỷ phú Việt Nam' => [900, 38, 26, 5],
+        'UNO Flip' => [180, 15, 10, 3],
+        'Scrabble Original' => [950, 38, 20, 5],
+        'Jenga Classic' => [1400, 29, 9, 9],
+        'Connect 4' => [800, 27, 27, 6],
+        'Pictionary Air' => [450, 27, 20, 6],
+        'Tamiya Panel Line Accent Color Đen' => [100],
+        'Bộ dụng cụ lắp ráp Gunpla' => [350],
+        'Đế trưng bày Action Base 1' => [200, 20, 13, 4],
+        'Hộp trưng bày Funko Pop acrylic' => [400, 18, 14, 11],
+        'Tamiya Bút sơn Gundam Marker' => [30],
+        'Kìm cắt nhựa Tamiya Sharp Pointed' => [150],
+        'Hộp đèn LED trưng bày LEGO' => [2500, 50, 35, 15],
+    ];
+
+    /**
      * Đoạn mô tả thêm theo danh mục (nối sau câu giới thiệu chung).
      *
      * @var array<string, string>
@@ -193,6 +283,8 @@ class CatalogSeeder extends Seeder
             'price' => $price,
             'sale_price' => $salePrice,
             'min_age' => $minAge,
+            'gender' => $this->gender(Str::slug($name)),
+            ...self::package($name),
         ]);
 
         $imageCount = ($index % 3) + 1;
@@ -211,6 +303,27 @@ class CatalogSeeder extends Seeder
                 'note' => 'Nhập kho ban đầu',
             ]);
         }
+    }
+
+    /**
+     * @return array{weight: int, length_cm: ?int, width_cm: ?int, height_cm: ?int}
+     */
+    public static function package(string $name): array
+    {
+        [$weight, $length, $width, $height] = self::PACKAGES[$name] + [500, null, null, null];
+
+        return ['weight' => $weight, 'length_cm' => $length, 'width_cm' => $width, 'height_cm' => $height];
+    }
+
+    private function gender(string $slug): string
+    {
+        foreach (self::GENDERS as $gender => $slugs) {
+            if (in_array($slug, $slugs, true)) {
+                return $gender;
+            }
+        }
+
+        return 'unisex';
     }
 
     /**

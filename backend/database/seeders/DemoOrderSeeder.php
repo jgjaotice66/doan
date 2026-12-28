@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\DeliveryFailReason;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\ProductStatus;
@@ -46,7 +47,7 @@ class DemoOrderSeeder extends Seeder
     /** @var Collection<int, User> */
     private Collection $customers;
 
-    /** @var array<string, string> email => địa chỉ */
+    /** @var array<string, array{address: string, province: string}> email => nơi nhận */
     private array $addresses;
 
     private int $cancelled = 0;
@@ -61,7 +62,7 @@ class DemoOrderSeeder extends Seeder
             $this->now = now();
             $this->admin = User::where('role', UserRole::Admin)->firstOrFail();
             $this->customers = User::where('role', UserRole::Customer)->orderBy('id')->get();
-            $this->addresses = collect(UserSeeder::CUSTOMERS)->pluck('address', 'email')->all();
+            $this->addresses = collect(UserSeeder::CUSTOMERS)->keyBy('email')->map(fn (array $c) => ['address' => $c['address'], 'province' => $c['province']])->all();
             $khach = $this->customers->firstWhere('email', 'khach@toystore.test');
 
             // Đơn cũ: càng gần hiện tại càng nhiều đơn → biểu đồ doanh thu có xu hướng tăng.
@@ -89,6 +90,12 @@ class DemoOrderSeeder extends Seeder
 
             $pending = $this->createOrder($this->placedAt(8), 'completed', PaymentMethod::Cod, $khach, 2);
             $this->returnFlow($pending, ReturnReason::MissingParts, 'Thiếu một túi phụ kiện so với hướng dẫn trong hộp.', full: false);
+
+            // Bom hàng: một đơn đang chờ admin quyết định (giao lại / nhận hàng về), một khách đã bom 2 đơn nên bị khoá COD.
+            $this->createOrder($this->placedAt(6), 'delivery_failed', PaymentMethod::Cod, $this->customers->firstWhere('email', 'hoangphuc@toystore.test'));
+            $boomer = $this->customers->firstWhere('email', 'giahuy@toystore.test') ?? $khach;
+            $this->createOrder($this->placedAt(5), 'boom', PaymentMethod::Cod, $boomer, 1);
+            $this->createOrder($this->placedAt(5), 'boom', PaymentMethod::Cod, $boomer, 1);
         } finally {
             mt_srand();
         }
@@ -119,7 +126,7 @@ class DemoOrderSeeder extends Seeder
             return $this->orders->place($customer, [
                 'recipient_name' => $customer->name,
                 'phone' => $customer->phone,
-                'address' => $this->addresses[$customer->email] ?? UserSeeder::CUSTOMERS[0]['address'],
+                ...$this->addresses[$customer->email] ?? ['address' => UserSeeder::CUSTOMERS[0]['address'], 'province' => UserSeeder::CUSTOMERS[0]['province']],
                 'note' => self::NOTES[mt_rand(0, count(self::NOTES) - 1)],
                 'payment_method' => $method->value,
             ]);
@@ -167,6 +174,15 @@ class DemoOrderSeeder extends Seeder
 
         $this->at($step(720, 1800), fn () => $this->orders->changeStatus($order, OrderStatus::Shipping, $this->admin));
         if ($outcome === 'shipping') {
+            return $order;
+        }
+        if (in_array($outcome, ['delivery_failed', 'boom'], true)) {
+            $reason = $outcome === 'boom' ? DeliveryFailReason::Refused : DeliveryFailReason::Unreachable;
+            $this->at($step(1200, 2400), fn () => $this->orders->changeStatus($order, OrderStatus::DeliveryFailed, $this->admin, $reason, 'Shipper gọi 3 cuộc, khách không nhận hàng.'));
+            if ($outcome === 'boom') {
+                $this->at($step(720, 1440), fn () => $this->orders->changeStatus($order, OrderStatus::Cancelled, $this->admin));
+            }
+
             return $order;
         }
 

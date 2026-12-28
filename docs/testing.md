@@ -4,7 +4,7 @@
 
 | Hạng mục | Lệnh | Kết quả |
 |---|---|---|
-| Backend (PHPUnit, feature test) | `cd backend && php artisan test` | ✅ **417 trường hợp, 2285 assertion**, không lỗi |
+| Backend (PHPUnit, feature test) | `cd backend && php artisan test` | ✅ **461 trường hợp, 2520 assertion**, không lỗi |
 | Lint frontend | `cd frontend && npm run lint` | ✅ không lỗi |
 | Build frontend | `cd frontend && npm run build` | ✅ build thành công |
 | Kịch bản trên giao diện (Playwright) | xem mục 3 | ✅ 23/23 bước của luồng chính + các kiểm tra giao diện ở mục 4 |
@@ -13,7 +13,7 @@ Test backend chạy trên database riêng `toystore_test` (khai báo trong `back
 
 ## 2. Kiểm thử tự động theo chức năng
 
-Backend được làm theo TDD: viết test trước, chạy thấy đỏ, rồi mới viết code cho xanh. Có 371 hàm test; một số hàm chạy nhiều bộ dữ liệu (data provider) nên ra tổng 417 trường hợp.
+Backend được làm theo TDD: viết test trước, chạy thấy đỏ, rồi mới viết code cho xanh. Có 403 hàm test; một số hàm chạy nhiều bộ dữ liệu (data provider) nên ra tổng 461 trường hợp.
 
 | Nhóm chức năng | File test | Số hàm | Nội dung chính |
 |---|---|---|---|
@@ -21,10 +21,13 @@ Backend được làm theo TDD: viết test trước, chạy thấy đỏ, rồi
 | Danh mục, sản phẩm, tin tức | `CatalogTest`, `ProductListTest`, `ProductDetailTest`, `PostTest`, `MediaTest` | 40 | Bộ lọc giá / tuổi / danh mục cha – con / thương hiệu, sắp xếp, phân trang; tìm theo nhiều từ; sản phẩm ẩn trả 404; bài viết nháp không lộ |
 | Giỏ hàng, yêu thích | `CartTest`, `WishlistTest` | 18 | Không vượt tồn kho; báo dòng đã hết hàng / ngừng bán; mỗi khách chỉ thấy giỏ của mình |
 | Đặt hàng, trạng thái đơn | `PlaceOrderTest`, `OrderStatusTest` | 23 | Trừ kho + ghi lịch sử kho; hết hàng thì 422 và không tạo đơn; chụp giá; huỷ thì hoàn kho; chuyển trạng thái sai luồng bị từ chối; không xem được đơn người khác |
+| Phí ship theo vùng, cân nặng, freeship | `ShippingFeeTest` | 15 | Kg đầu / kg thêm, cân quy đổi từ kích thước hộp, freeship có trần, admin sửa / tắt freeship; cùng tỉnh / cùng miền / khác miền; bắt buộc chọn tỉnh; bỏ qua phí do trình duyệt gửi; admin đổi phí không ảnh hưởng đơn cũ; chatbot báo phí theo tỉnh |
+| Giao thất bại (bom hàng) | `DeliveryFailedTest` | 12 | Bắt buộc lý do; kho chỉ cộng khi hàng về và chỉ một lần; giao lại tối đa 3 lần; đơn đã trả tiền thì cần hoàn; khoá COD sau 2 lần, chỉ tính lỗi do khách; admin mở lại |
+| Lọc giới tính | `ProductGenderTest` | 5 | Lọc bé trai / bé gái kèm hàng cả hai; admin chọn khi nhập hàng; chatbot tư vấn quà dùng cùng dữ liệu |
 | Trả hàng | `ReturnRequestTest`, `Admin/ReturnManageTest` | 23 | Chỉ đơn hoàn thành, trong hạn `RETURN_DAYS`; không trả quá số đã mua; duyệt / từ chối / nhận hàng (nhập lại kho) / hoàn tiền; giới hạn số tiền hoàn |
 | Chatbot – cơ bản | `ChatbotTest` | 27 | Hiểu giá ("dưới 800k", "1tr5", "từ 1 đến 2 triệu"…), độ tuổi, danh mục, thương hiệu, câu không dấu; câu nối tiếp "rẻ hơn"; tra đơn chỉ của chính mình; chính sách lấy từ cấu hình; không hiểu thì đưa hotline; giới hạn 20 tin / phút |
 | Chatbot – hội thoại thông minh | `ChatbotConversationTest` | 44 | Sửa lỗi gõ theo tên danh mục / sản phẩm, teencode ("ko", "bn", "500 k" vẫn là nghìn); hỏi giá / còn hàng / độ tuổi / mô tả của sản phẩm đang mở, "cái thứ 2", "nó", tên món — chỉ trả lời phần được hỏi; so sánh 2 món; món tương tự (gồm món rẻ hơn, từng lỗi tràn số), "đắt quá"; cộng dồn bộ lọc, đổi chủ đề vẫn nhớ tuổi, "xem mẫu khác" không lặp; tư vấn quà từng bước (tuổi → trai / gái → sở thích → ngân sách, bỏ qua được và không hỏi lại; "đồ chơi cho bé 6 tuổi" hỏi tiếp trai / gái; "bé gái thì sao" giữ tuổi đã biết, không bắt đầu lại; bé gái / trai đổi thứ tự ưu tiên nhưng không ẩn món nào; trả lời tuổi muộn; số sau danh sách = đổi ngân sách; ngân sách không có món thì đưa món rẻ nhất; không gợi ý phụ kiện); câu hỏi khác giữa chừng vẫn trả lời đúng và giữ ngữ cảnh; trang sản phẩm ẩn bị bỏ qua; dòng lý do trên thẻ |
-| Chatbot – tài khoản & câu hỏi thường gặp | `ChatbotAccountTest` | 13 | Giỏ hàng: cần đăng nhập, chỉ giỏ của mình, số lượng + tổng tiền gồm phí ship, cảnh báo món không mua được, giỏ trống; yêu thích: nhắc món đang giảm giá; gợi ý riêng: món cùng danh mục chưa mua, chưa có lịch sử thì đưa món bán chạy; huỷ đơn: quy tắc + chỉ liệt kê đơn chờ xác nhận; cách đặt hàng, hàng chính hãng, tài khoản; chào theo tên |
+| Chatbot – tài khoản & câu hỏi thường gặp | `ChatbotAccountTest` | 13 | Giỏ hàng: cần đăng nhập, chỉ giỏ của mình, số lượng + tạm tính, cảnh báo món không mua được, giỏ trống; yêu thích: nhắc món đang giảm giá; gợi ý riêng: món cùng danh mục chưa mua, chưa có lịch sử thì đưa món bán chạy; huỷ đơn: quy tắc + chỉ liệt kê đơn chờ xác nhận; cách đặt hàng, hàng chính hãng, tài khoản; chào theo tên |
 | Thông tin shop, hotline | `HotlineTest` | 8 | `/shop` trả hotline, số ngày đổi trả, phí ship; admin lưu / xoá hotline; kiểm tra định dạng số |
 | Quản trị: sản phẩm, danh mục, thương hiệu | `Admin/ProductTest`, `Admin/CategoryBrandTest` | 41 | CRUD, tải / sắp xếp / xoá ảnh, xoá mềm; lọc hết hàng / sắp hết và đếm cảnh báo tồn kho; mô tả HTML được lọc (bỏ script, giữ ảnh), chữ thường thành đoạn văn, ảnh bị bỏ khỏi mô tả thì xoá file; không xoá danh mục / thương hiệu còn sản phẩm |
 | Quản trị: đơn hàng | `Admin/OrderManageTest` | 20 | Lọc, tìm; xác nhận đã nhận tiền; COD tự đánh dấu đã trả khi hoàn thành; ghi nhận hoàn tiền đơn huỷ |
@@ -103,6 +106,8 @@ Chụp màn hình bằng Playwright ở máy tính (1366 px) và điện thoại
 | Chatbot lỗi SQL khi tìm món tương tự rẻ hơn | Cột giá kiểu số không âm, phép trừ ra số âm → MySQL báo tràn số → ép sang số có dấu trước khi trừ | ✅ (có test) |
 | Chatbot lấy chữ "cả" trong "board game cho cả nhà" làm từ khoá, khớp bừa "Tamiya" | Từ 2 ký tự còn sót lại sau khi bỏ từ đệm → thêm các từ ngắn hay gặp vào danh sách từ đệm | ✅ (có test) |
 | Chatbot hỏi lại tuổi khi khách nói "bé gái thì sao", và không hỏi trai / gái khi câu đã có tuổi | Tư vấn quà đi theo vị trí bước cố định và câu nói thêm thông tin không được coi là câu trả lời → bot bắt đầu lại từ đầu. Đổi sang máy trạng thái: mỗi lượt gom điều đã biết (câu + `context`), chỉ hỏi bước còn thiếu, thêm bước trai / gái | ✅ (có test) |
+| Hộp thoại ở trang đơn admin treo khoảng 3 giây sau khi bấm | Code chờ thông báo "thành công" tắt rồi mới đóng → không chờ nữa | ✅ |
+| Biểu đồ nhỏ trên Dashboard vẽ tràn khỏi thẻ khi có ngày doanh thu âm (hoàn tiền) | Trục chỉ tính số dương → tính cả số âm | ✅ |
 
 ## 6. Kiểm tra thủ công còn lại
 

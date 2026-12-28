@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ProductGender;
 use App\Models\Product;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,6 +44,7 @@ class ProductIndexRequest extends FormRequest
             'brand' => ['nullable', 'array'],
             'brand.*' => ['string', 'max:255'],
             'min_age' => ['nullable', 'integer', Rule::in(Product::AGE_GROUPS)],
+            'gender' => ['nullable', Rule::in([ProductGender::Boy->value, ProductGender::Girl->value])],
             'price_min' => ['nullable', 'integer', 'min:0'],
             'price_max' => ['nullable', 'integer', 'min:0'],
             'featured' => ['nullable', 'boolean'],

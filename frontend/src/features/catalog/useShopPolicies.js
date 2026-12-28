@@ -2,9 +2,16 @@ import { ArrowsCounterClockwise, QrCode, Truck } from '@phosphor-icons/react'
 import { formatVND } from '../../utils/format'
 import { useShopInfo } from './queries'
 
+/** "Phí ship từ 20.000 ₫… Đơn từ 2.000.000 ₫ giảm tới 50.000 ₫ phí ship" */
+function shippingText({ same_province: fee, free_from: freeFrom, free_max: freeMax }) {
+  const base = `Phí ship từ ${formatVND(fee)}, tính theo nơi nhận và cân nặng.`
+  if (!freeFrom) return base
+  return `${base} Đơn từ ${formatVND(freeFrom)} được ${freeMax ? `giảm tới ${formatVND(freeMax)} phí ship` : 'miễn phí ship'}.`
+}
+
 /**
  * Chính sách cửa hàng lấy từ backend (/shop) để luôn khớp cấu hình thật:
- * phí ship (SHIPPING_FEE), số ngày đổi trả (RETURN_DAYS), phương thức thanh toán.
+ * phí ship và freeship (Cài đặt cửa hàng), số ngày đổi trả (RETURN_DAYS), phương thức thanh toán.
  * Dùng ở trang chi tiết sản phẩm và footer.
  */
 export function useShopPolicies() {
@@ -14,7 +21,7 @@ export function useShopPolicies() {
     {
       icon: Truck,
       title: 'Giao hàng toàn quốc',
-      text: shop ? `Phí cố định ${formatVND(shop.shipping_fee)} mỗi đơn, đóng gói chống sốc` : 'Đóng gói chống sốc',
+      text: shop ? shippingText(shop.shipping) : 'Đóng gói chống sốc',
     },
     {
       icon: ArrowsCounterClockwise,

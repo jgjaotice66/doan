@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ImageBroken, XCircle } from '@phosphor-icons/react'
+import { ArrowLeft, Check, ImageBroken, Truck, XCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getErrorMessage } from '../../api/client'
@@ -30,14 +30,37 @@ const REFUND_NOTES = {
   refunded: 'Cửa hàng đã hoàn tiền cho bạn.',
 }
 
-function StatusTimeline({ status, paymentStatus }) {
+function StatusTimeline({ order }) {
+  const { status, payment_status: paymentStatus, delivery } = order
+
+  if (status.value === 'delivery_failed') {
+    return (
+      <div className="flex items-start gap-3 rounded-control border border-line bg-raised p-4" role="status">
+        <Truck aria-hidden weight="fill" className="mt-0.5 size-6 shrink-0 text-primary" />
+        <div>
+          <p className="font-semibold">Giao hàng chưa thành công (lần {delivery.attempts})</p>
+          <p className="mt-1 text-sm text-muted">
+            {delivery.fail_reason && `Lý do: ${delivery.fail_reason.label.toLowerCase()}. `}
+            {delivery.attempts < delivery.max_attempts
+              ? 'Cửa hàng sẽ liên hệ để hẹn giao lại, bạn nhớ để ý điện thoại nhé.'
+              : 'Đã giao đủ số lần cho phép, đơn sẽ được chuyển về cửa hàng.'}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   if (status.value === 'cancelled') {
     const refundNote = REFUND_NOTES[paymentStatus.value]
     return (
       <div className="flex items-center gap-3 rounded-control border border-danger/40 bg-danger/10 p-4 text-danger" role="status">
         <XCircle aria-hidden weight="fill" className="size-6 shrink-0" />
         <div>
-          <p className="font-semibold">Đơn hàng đã bị huỷ. Số lượng sản phẩm đã được hoàn lại kho.</p>
+          <p className="font-semibold">
+            {delivery.fail_reason
+              ? `Đơn đã huỷ do giao không thành công (${delivery.fail_reason.label.toLowerCase()}).`
+              : 'Đơn hàng đã bị huỷ. Số lượng sản phẩm đã được hoàn lại kho.'}
+          </p>
           {refundNote && <p className="mt-1 text-sm text-fg">{refundNote}</p>}
         </div>
       </div>
@@ -179,7 +202,13 @@ function SummaryCard({ order }) {
         <dt className="text-muted">Tạm tính</dt>
         <dd className="text-right tabular">{formatVND(order.subtotal)}</dd>
         <dt className="text-muted">Phí vận chuyển</dt>
-        <dd className="text-right tabular">{formatVND(order.shipping_fee)}</dd>
+        <dd className="text-right tabular">{formatVND(order.shipping_fee + order.shipping_discount)}</dd>
+        {order.shipping_discount > 0 && (
+          <>
+            <dt className="text-muted">Giảm phí vận chuyển</dt>
+            <dd className="text-right text-success tabular">−{formatVND(order.shipping_discount)}</dd>
+          </>
+        )}
         <dt className="pt-2 font-bold">Tổng cộng</dt>
         <dd className="pt-2 text-right text-lg font-bold text-primary tabular">{formatVND(order.total)}</dd>
         <dt className="pt-2 text-muted">Thanh toán</dt>
@@ -236,7 +265,7 @@ export default function OrderDetailPage() {
                 <PaymentStatusBadge paymentStatus={order.payment_status} />
               </div>
             </div>
-            <StatusTimeline status={order.status} paymentStatus={order.payment_status} />
+            <StatusTimeline order={order} />
           </Card>
 
           {awaiting && order.qr_url && order.bank && <BankQrBox order={order} />}

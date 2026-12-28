@@ -12,8 +12,10 @@ export const catalogApi = {
   banners: () => api.get('/banners').then((res) => res.data.data),
   /** [{ code, name }] — gợi ý ô ngân hàng nhận tiền hoàn */
   banks: () => api.get('/banks').then((res) => res.data.data),
-  /** { hotline: string | null, return_days: number } — nút gọi nổi, số ngày đổi trả */
+  /** { hotline: string | null, return_days, shipping: { same_province, …, extra_same_province, …, free_from: number | null, free_max: number | null } } */
   shop: () => api.get('/shop').then((res) => res.data.data),
+  /** [{ code, name, zone: { value, label }, original, discount, fee }] — phí ship của đơn tới 1kg */
+  provinces: () => api.get('/shipping/provinces').then((res) => res.data.data),
 
   /** Trả { data: [...], meta: { current_page, last_page, total, ... } } */
   products: (params) => api.get('/products', { params: cleanParams(params) }).then((res) => res.data),

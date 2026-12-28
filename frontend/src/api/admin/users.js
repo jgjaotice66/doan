@@ -8,4 +8,6 @@ export const adminUsersApi = {
   list: (params) => api.get('/admin/users', { params }).then((res) => res.data),
   /** Khoá ↔ mở khoá; khoá thì người đó bị đăng xuất ngay. */
   toggleActive: (id) => api.patch(`/admin/users/${id}/toggle-active`).then((res) => res.data.data),
+  /** Cho đặt COD trở lại; các lần bom trước đó không tính nữa. */
+  unlockCod: (id) => api.patch(`/admin/users/${id}/unlock-cod`).then((res) => res.data.data),
 }

@@ -11,7 +11,7 @@ export const orderKeys = {
   detail: (code) => ['orders', 'detail', code],
 }
 
-const EMPTY_CART = { items: [], count: 0, subtotal: 0, shipping_fee: 0, total: 0, has_unavailable: false }
+const EMPTY_CART = { items: [], count: 0, subtotal: 0, has_unavailable: false, cod_allowed: true }
 
 /** 404 = không có đơn này (hoặc của người khác) → không thử lại. */
 const retryUnlessNotFound = (failureCount, error) => error?.response?.status !== 404 && failureCount < 1

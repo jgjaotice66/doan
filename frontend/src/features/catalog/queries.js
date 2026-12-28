@@ -8,6 +8,7 @@ export const catalogKeys = {
   categories: ['categories'],
   brands: ['brands'],
   banners: ['banners'],
+  provinces: ['shipping', 'provinces'],
   products: (params) => ['products', params],
   product: (slug) => ['product', slug],
 }
@@ -21,6 +22,9 @@ export const useBrands = () =>
 /** Thông tin liên hệ cửa hàng (hotline). */
 export const useShopInfo = () =>
   useQuery({ queryKey: ['shop'], queryFn: catalogApi.shop, staleTime: STATIC_STALE_MS })
+
+/** Tỉnh/thành + phí ship. Luôn hỏi lại khi mở trang thanh toán để khách thấy đúng phí sẽ bị tính. */
+export const useProvinces = () => useQuery({ queryKey: catalogKeys.provinces, queryFn: catalogApi.provinces, staleTime: 0 })
 
 export const useBanners = () =>
   useQuery({ queryKey: catalogKeys.banners, queryFn: catalogApi.banners, staleTime: STATIC_STALE_MS })

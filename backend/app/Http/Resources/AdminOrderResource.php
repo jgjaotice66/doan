@@ -18,8 +18,12 @@ class AdminOrderResource extends OrderResource
      */
     public function toArray(Request $request): array
     {
+        $order = parent::toArray($request);
+
         return [
-            ...parent::toArray($request),
+            ...$order,
+            // Ghi chú của shipper chỉ cửa hàng xem.
+            'delivery' => [...$order['delivery'], 'fail_note' => $this->delivery_fail_note],
             // Danh sách không tải từng dòng hàng, chỉ tổng số lượng (withSum).
             'item_count' => $this->relationLoaded('items')
                 ? (int) $this->items->sum('quantity')
@@ -28,11 +32,16 @@ class AdminOrderResource extends OrderResource
                 'id' => $this->user->id,
                 'name' => $this->user->name,
                 'email' => $this->user->email,
+                // Chỉ trang chi tiết (đã tải items) mới đếm — danh sách không cần, tránh truy vấn từng dòng.
+                ...($this->relationLoaded('items') ? [
+                    'failed_deliveries' => $this->user->failedCodOrders()->count(),
+                    'cod_blocked' => $this->user->isCodBlocked(),
+                ] : []),
             ] : null),
             // Nút chuyển trạng thái trên trang chi tiết = đúng các bước server cho phép.
             'allowed_next' => array_map(
                 fn (OrderStatus $status) => ['value' => $status->value, 'label' => $status->label()],
-                $this->status->allowedNext(),
+                $this->allowedNext(),
             ),
             'can_mark_paid' => $this->awaitsTransfer(),
             'can_mark_refunded' => $this->needsRefund(),

@@ -19,7 +19,6 @@ class CartTest extends TestCase
     {
         parent::setUp();
 
-        config(['shop.shipping_fee' => 30000]);
         $this->user = User::factory()->create();
     }
 
@@ -41,15 +40,17 @@ class CartTest extends TestCase
 
     public function test_empty_cart_has_zero_totals(): void
     {
+        config(['shop.shipping.free_from' => null]);
         $this->asUser()->getJson('/api/v1/cart')
             ->assertOk()
             ->assertExactJson(['data' => [
                 'items' => [],
                 'count' => 0,
                 'subtotal' => 0,
-                'shipping_fee' => 0,
-                'total' => 0,
                 'has_unavailable' => false,
+                'cod_allowed' => true,
+                'shipping_weight' => 0,
+                'free_shipping' => null,
             ]]);
     }
 
@@ -61,15 +62,13 @@ class CartTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data' => [
                 'items' => [['id', 'quantity', 'line_total', 'max_quantity', 'unavailable', 'unavailable_reason', 'product' => ['id', 'name', 'slug', 'final_price', 'thumbnail']]],
-                'count', 'subtotal', 'shipping_fee', 'total', 'has_unavailable',
+                'count', 'subtotal', 'has_unavailable', 'cod_allowed',
             ]])
             ->assertJsonPath('data.items.0.quantity', 2)
             ->assertJsonPath('data.items.0.line_total', 160000)
             ->assertJsonPath('data.items.0.max_quantity', 10)
             ->assertJsonPath('data.count', 2)
-            ->assertJsonPath('data.subtotal', 160000)
-            ->assertJsonPath('data.shipping_fee', 30000)
-            ->assertJsonPath('data.total', 190000);
+            ->assertJsonPath('data.subtotal', 160000);
 
         $this->assertDatabaseHas('cart_items', ['user_id' => $this->user->id, 'product_id' => $product->id, 'quantity' => 2]);
     }
@@ -185,7 +184,6 @@ class CartTest extends TestCase
         $this->assertSame('Sản phẩm đã ngừng kinh doanh', $items[$deleted->id]['unavailable_reason']);
 
         $response->assertJsonPath('data.subtotal', 100000)
-            ->assertJsonPath('data.total', 130000)
             ->assertJsonPath('data.count', 4)
             ->assertJsonPath('data.has_unavailable', true);
     }
@@ -198,7 +196,6 @@ class CartTest extends TestCase
         $this->asUser()->getJson('/api/v1/cart')
             ->assertJsonPath('data.items.0.unavailable', true)
             ->assertJsonPath('data.items.0.unavailable_reason', 'Chỉ còn 2 sản phẩm')
-            ->assertJsonPath('data.subtotal', 0)
-            ->assertJsonPath('data.shipping_fee', 0);
+            ->assertJsonPath('data.subtotal', 0);
     }
 }

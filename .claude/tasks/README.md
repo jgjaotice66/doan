@@ -73,3 +73,4 @@ Thiết kế tổng thể: [../spec.md](../spec.md)
 - [x] [52](52-report-docs-update.md) *(task phụ)* Bổ sung tài liệu báo cáo (`docs/ui.md`, `docs/testing.md`) — 41, 46–51
 - [x] [53](53-chatbot-smarter.md) *(task phụ)* Chatbot thông minh hơn: sửa lỗi gõ / teencode, hỏi về 1 sản phẩm, so sánh, nhớ ngữ cảnh, tư vấn quà từng bước (+test) — 17, 49
 - [x] [54](54-chatbot-like-marketplaces.md) *(task phụ)* Logo lớn hơn + chatbot giống các sàn: giỏ hàng, yêu thích, gợi ý riêng, huỷ đơn, câu hỏi thường gặp, thêm vào giỏ trong chat, lời mời chat (+test) — 18, 19, 21, 53
+- [x] [55](55-teacher-feedback.md) *(góp ý của giáo viên)* Bom hàng COD, phí ship theo vùng, bộ lọc giới tính (+test) — 12, 21, 23, 30, 42, 54

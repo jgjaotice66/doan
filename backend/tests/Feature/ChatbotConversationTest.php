@@ -26,7 +26,7 @@ class ChatbotConversationTest extends TestCase
     {
         parent::setUp();
 
-        config(['shop.hotline' => '0123456789', 'shop.shipping_fee' => 30000]);
+        config(['shop.hotline' => '0123456789', 'shop.shipping' => ['province' => 'hcm', 'same_province' => 20000, 'same_region' => 30000, 'other_region' => 45000]]);
 
         $this->gundam = Category::factory()->create(['name' => 'Gundam / Gunpla', 'slug' => 'gundam']);
         $this->figure = Category::factory()->create(['name' => 'Figure', 'slug' => 'figure']);
